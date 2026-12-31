@@ -1,0 +1,321 @@
+= Choose the client
+:description: The generated GraphQL clients: type-safe client for Quarkus and SmallRye, client for Spring, GraphQL documents, dynamic client.
+:clients: ../fixture/src/clients
+:test: ../fixture/src/test/java/example/GuideClientTest.java
+:quarkus-example: ../examples/countries-quarkus
+:spring-example: ../examples/countries-spring
+:spring-test: ../fixture/src/springTest/java/example/SpringClientTest.java
+
+You write your GraphQL queries in Java, with the _builders_: classes generated from the _schema_ of the server, the description of its types and fields. A generator then writes the _client_ for your queries: the code which your program calls.
+There are several generators, for the library which sends the queries in your program. This page helps to choose one, and is the reference of their options. To create a first project, read the xref:user-guide.adoc[user guide].
+
+:here-client:
+include::_overview.adoc[]
+
+[cols="3,3,4"]
+|===
+|Generator |What it writes |Choose it when
+
+|`SmallRyeClientGenerator` |<<type-safe-client>>: an interface and the classes of the responses |You use Quarkus, or a program without framework
+|`SpringClientGenerator` |<<spring>>: a class with a method for each query, and the classes of the responses |You use Spring
+|`DocumentGenerator` |<<documents>>: a file `.graphql` for each query, and its variables as JSON |You use another client or another language, or want to try the queries in an editor
+|`SmallRyeDynamicClientGenerator` |<<dynamic-client>>: a class with a method for each query, without classes for the responses |You use Quarkus, or a program without framework, and read the responses as JSON
+|===
+
+_Type-safe_ means that the compiler knows the fields of the responses. The queries do not change with the generator.
+
+All the generators are used in the same way, in a small program which runs during the development:
+
+[source,java]
+----
+Schema schema = Schemas.read(Path.of("superheroes-graphqlschema.json")); // <1>
+SelectedOperations queries = SuperheroesQueries.select(); // <2>
+
+new SmallRyeClientGenerator(schema,
+        "superheroes.api", "SuperheroesClientApi", // <3>
+        "superheroes.model") // <4>
+        .generateTo(Path.of("src/main/java"), queries); // <5>
+----
+<1> The schema of the server, xref:user-guide.adoc#schema[downloaded in a file]
+<2> Your queries, xref:queries.adoc[written with the builders]
+<3> The package and the name of the interface
+<4> The package of the classes for the responses. Both packages are only for generated code
+<5> Writes the client in a source folder
+
+`generate(..)` returns the files. `SmallRyeClientGenerator` and `SpringClientGenerator` also have `generateTo(..)`, which writes them, and deletes the other Java files of the two packages.
+
+The examples of this page use a server with superheroes and their cities, as the page xref:queries.adoc[Write queries]. The complete projects, one for Quarkus and one for Spring, use the server with the countries of the user guide.
+
+[#type-safe-client]
+== Type-safe client for Quarkus (SmallRye)
+
+https://quarkus.io[Quarkus] calls GraphQL servers with https://smallrye.io/smallrye-graphql/[SmallRye GraphQL]: its extension https://quarkus.io/guides/smallrye-graphql-client[`quarkus-smallrye-graphql-client`] contains it. So the client for Quarkus is the one for SmallRye, and it also works without Quarkus.
+
+In Quarkus, inject the generated interface where you need it, here the one of the countries:
+
+[source,java,indent=0]
+----
+include::{quarkus-example}/app/src/main/java/example/CountriesApplication.java[tag=inject]
+----
+
+Your Quarkus application needs this dependency. With Maven, its version comes from the `quarkus-bom`, which a Quarkus project already has:
+
+[tabs]
+======
+Maven::
++
+[source,xml,indent=0]
+----
+include::{quarkus-example}/app/pom.xml[tag=dependencies]
+----
+
+Gradle::
++
+[source,groovy]
+----
+include::{quarkus-example}/app/build.gradle[tag=dependencies]
+----
+======
+
+The folder https://github.com/{gh-repo-owner}/{gh-repo-name}/tree/main/examples/countries-quarkus[`examples/countries-quarkus`] is a complete project, for Maven and Gradle: the one of the xref:user-guide.adoc[user guide], as a Quarkus application, with the plugin of Quarkus in the build. The generated files are in it. To start it, run in this folder:
+
+[tabs]
+======
+Maven::
++
+[source,shell]
+----
+mvn -pl app package
+java -jar app/target/quarkus-app/quarkus-run.jar
+----
+
+Gradle::
++
+[source,shell]
+----
+gradle :app:quarkusRun
+----
+======
+
+=== Configuration
+
+`SmallRyeClientGenerator` has optional parameters:
+
+[source,java]
+----
+new SmallRyeClientGenerator(schema,
+        "superheroes.api", "SuperheroesClientApi", "superheroes.model",
+        "superheroes", // <1>
+        Map.of("DateTime", "java.time.OffsetDateTime"), // <2>
+        reason -> !reason.startsWith("Preview")); // <3>
+----
+<1> The name of the client in the configuration, see <<address,The address of the server>>
+<2> The Java classes for the _scalars_ of the server, its types of simple values. See <<scalars,The Java types of the scalars>>
+<3> What is really deprecated, see <<deprecation,Deprecations>>
+
+[#address]
+==== The address of the server
+
+The address is in the configuration, under the name of the client. Quarkus has its own keys:
+
+[tabs]
+======
+Quarkus::
++
+.application.properties
+[source,properties]
+----
+quarkus.smallrye-graphql-client.superheroes.url=http://localhost:8080/graphql
+----
+
+SmallRye without Quarkus::
++
+.META-INF/microprofile-config.properties
+[source,properties]
+----
+superheroes/mp-graphql/url=http://localhost:8080/graphql
+----
+======
+
+Without a name in the generator, Quarkus uses the full name of the interface: `quarkus.smallrye-graphql-client."superheroes.api.SuperheroesClientApi".url`.
+
+Without Quarkus, the program can also give the address, with `endpoint(..)`, as the xref:user-guide.adoc#use-the-client[user guide] does.
+
+[#scalars]
+==== The Java types of the scalars
+
+The Java class needs a static method `parse`, `of` or `valueOf` with a text, and its `toString()` must give this text again. For a scalar which is not in the map, a small class is generated.
+
+SmallRye derives the type of a variable from the Java class: a mapping which gives the wrong type for an argument is an error of the generator.
+
+[#deprecation]
+==== Deprecations
+
+What the schema marks as deprecated is `@Deprecated` in the builders and in the client, with the reason in the Javadoc. Some servers use this mark for something else, for example a field in preview.
+The last parameter of the generator decides from the reason. If it returns `false`, the code has neither `@Deprecated` nor `@deprecated`. The description stays, and `$_addAllFields()` still leaves the field out.
+
+`BuilderGenerator`, which writes the builders, has the same last parameter. The program `GenerateBuilders` of the user guide does not have it: xref:case-study-gitlab.adoc#generate-in-a-test[the case study] calls `BuilderGenerator`.
+
+==== Names of the variables
+
+Compile the generated interface with the option `-parameters`, as the user guide does: `options.compilerArgs << '-parameters'` with Gradle, the property `maven.compiler.parameters` with Maven. SmallRye uses the names of the parameters for the variables of the query. Without the option, the query works too, but it has `$arg0` and not `$code`: it is harder to read in the logs of the server.
+
+=== Interfaces and unions
+
+A query can select the fields of some types only of an interface or a union. The other types are empty nested classes: the client of SmallRye fails when it does not know the type of a value.
+A type added later on the server is not known either: generate the builders and the client again.
+See https://github.com/smallrye/smallrye-graphql/issues/2224[smallrye-graphql#2224].
+
+[#spring]
+== Client for Spring
+
+[source,java]
+----
+new SpringClientGenerator(schema,
+        "superheroes.api", "SuperheroesClient", "superheroes.model")
+        .generateTo(Path.of("src/main/java"), SuperheroesQueries.select());
+----
+
+The result is a class on top of the `GraphQlClient` of https://docs.spring.io/spring-graphql/reference/client.html[Spring for GraphQL]. It has the same methods as the <<type-safe-client>>, and its queries are constants. Here `url` is the address of the server:
+
+[source,java,indent=0]
+----
+include::{spring-test}[tag=client]
+----
+
+In an application with Spring Boot, create it as a bean, here for the client of the countries. The address, the authentication and the timeouts are the ones of the `RestClient`:
+
+[source,java]
+----
+include::{spring-example}/app/src/main/java/example/CountriesConfiguration.java[lines=11..-1]
+----
+
+The property `countries.url` is in the `application.properties` of the application. It needs these dependencies, with the versions of Spring Boot 4:
+
+[tabs]
+======
+Maven::
++
+[source,xml,indent=0]
+----
+include::{spring-example}/app/pom.xml[tag=dependencies]
+----
+
+Gradle::
++
+[source,groovy]
+----
+include::{spring-example}/app/build.gradle[tag=dependencies]
+----
+======
+
+The folder https://github.com/{gh-repo-owner}/{gh-repo-name}/tree/main/examples/countries-spring[`examples/countries-spring`] is a complete project with Spring Boot 4, for Maven and Gradle: the one of the xref:user-guide.adoc[user guide], with this client. The generated files are in it. The plugin of Spring Boot needs Gradle 8.14 or later. To start it, run in this folder:
+
+[tabs]
+======
+Maven::
++
+[source,shell]
+----
+mvn -pl app compile spring-boot:run
+----
+
+Gradle::
++
+[source,shell]
+----
+gradle :app:bootRun
+----
+======
+
+What to know about this client:
+
+* With Spring Boot 3, the starter with `RestClient` is `spring-boot-starter-web`.
+* The same generated code works with Spring Boot 3 and 4: the classes only have the annotations which Jackson 2 and Jackson 3 share. The settings of Jackson in the application, such as a naming strategy, do not change them.
+* An error of the server is a `FieldAccessException`, with the errors of the response. A `null` without error stays `null`, but a method which returns a list gives an empty list, as Spring does. A list inside an object, or a list of lists, stays `null`.
+* The client is a class, not an interface: there is nothing to implement. In a test, Mockito can replace it.
+* An optional argument which is `null` is not sent. For the fields of an input object, see the hint `nullable()` in xref:queries.adoc#hints[Write queries].
+* After the package of the classes, the generator has two optional parameters: the Java types of the scalars, which Jackson must know, and <<deprecation,the deprecations>>. There is no name for the configuration.
+* The methods wait for the response. There is nothing for `Mono` and for the subscriptions.
+
+Spring also names https://netflix.github.io/dgs/generating-code-from-schema/[DGS Codegen] to generate code. xref:why-builders.adoc[Why builders] compares the two.
+
+[#documents]
+== GraphQL documents
+
+In GraphQL, a _document_ is the text of a query. `schema` is the one of the first example of this page:
+
+[source,java]
+----
+for (SourceFile file : new DocumentGenerator(schema).generate(SuperheroesQueries.select())) {
+    file.writeTo(Path.of("src/main/resources"));
+}
+----
+
+Each query is a file in the folder `graphql-documents`:
+
+[source,graphql]
+----
+include::{clients}/resources/graphql-documents/superheroesWithPowers.graphql[]
+----
+
+A client reads the file and sends it with the variables. The classes of the responses are yours. For example, https://docs.spring.io/spring-graphql/reference/client.html[Spring for GraphQL] finds the files by name:
+
+[source,java]
+----
+client.documentName("superhero").variable("heroId", 1).retrieveSync("superhero").toEntity(Superhero.class);
+----
+
+[#variables]
+=== Try a query in an editor
+
+An editor such as https://github.com/graphql/graphiql[GraphiQL] needs the variables of the query as JSON. `generateVariables(..)` writes a file `<name>.variables.json` for each query. It is a file to fill in, so write it outside of your program:
+
+[source,java]
+----
+DocumentGenerator generator = new DocumentGenerator(schema);
+for (SourceFile file : generator.generateVariables(SuperheroesQueries.select())) {
+    file.writeTo(Path.of("build"));
+}
+----
+
+For the mutation `createSuperhero`, the file `createSuperhero.variables.json` is:
+
+[source,json]
+----
+include::{clients}/resources/graphql-documents/createSuperhero.variables.json[]
+----
+
+* Each value is the type in the schema. Replace it, or remove the line if the variable is optional: the type of a required one ends with `!`.
+* A list or an object does not show if it is required: look at the first line of the query, or at the schema.
+* A default value is written after the type: `<Int = 10>`.
+* An optional object inside another one is only its type, except if you selected its fields in the query.
+* A query without variable has no file.
+
+WARNING: Do not send a mutation before all the values are replaced or removed: the server accepts `<String>` as a text.
+
+The headers are not generated: they depend on the server, not on the query. Many servers need this one, in the tab for the headers of the editor:
+
+[source,json]
+----
+{ "Authorization": "Bearer <token>" }
+----
+
+[#dynamic-client]
+== Dynamic client for Quarkus (SmallRye)
+
+The _dynamic client_ of SmallRye sends the text of a query, and returns JSON. The generated class has a method for each query, with its text and its parameters, and no classes for the responses:
+
+[source,java]
+----
+new SmallRyeDynamicClientGenerator(schema, "superheroes", "SuperheroesDynamicClient")
+        .generate(SuperheroesQueries.select())
+        .writeTo(Path.of("src/main/java"));
+----
+
+An _input object_, an object which is sent as an argument, is a map. The response is read by name. Here `url` is the address of the server, and `city` and `createSuperhero` are two of the queries:
+
+[source,java,indent=0]
+----
+include::{test}[tag=dynamic]
+----

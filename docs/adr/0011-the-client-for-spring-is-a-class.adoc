@@ -1,0 +1,27 @@
+= 11. The client for Spring is a class
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+A user of Spring expects the same as a user of SmallRye: a method for each query, and classes with the selected fields. Spring for GraphQL sends a query as text, and has no client which is only declared. It names DGS Codegen to generate code, where the program builds the query at each call.
+
+In both frameworks, an interface is used when the framework writes the implementation: the type-safe client of SmallRye, the HTTP service clients of Spring. When the code is written, the documentation of Spring shows a class, which receives its client in the constructor.
+
+== Decision
+
+`SpringClientGenerator` writes a class on top of `GraphQlClient`, with the text of the queries in constants. There is no interface.
+
+The model is the one of the client for SmallRye, only the annotations are different. They are all in `com.fasterxml.jackson.annotation`, which Jackson 2 and Jackson 3 use, so there is one output for Spring Boot 3 and 4.
+
+Jackson uses the fields, each one with its name, and not the getters: neither a name such as `xIndex` nor the settings of the application change what is read or sent.
+
+A class which is a type of a union has `@JsonTypeInfo(use = NONE)`. It can also be the type of a simple field, where the query does not ask for `__typename`.
+
+== Consequences
+
+* No dependency on DGS. The class is not final: Spring and Mockito can extend it.
+* The application configures the address and the authentication, the generated code has none of them.
+* The tests run the same client with the two versions of Spring Boot.
+* The methods wait for the response. A reactive client would be another output.

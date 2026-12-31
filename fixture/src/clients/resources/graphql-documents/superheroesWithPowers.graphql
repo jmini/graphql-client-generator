@@ -1,0 +1,11 @@
+query superheroesWithPowers {
+    superheroesWithPowers: allSuperheroes {
+        name
+        powers: abilities {
+            __typename
+            ... on Superpower {
+                name
+            }
+        }
+    }
+}

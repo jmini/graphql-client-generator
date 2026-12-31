@@ -1,0 +1,87 @@
+= Architecture
+
+GraphQL Client Generator generates the Java _client_ of a GraphQL server. A user of the project starts from the _schema_ of the server, the description of its types and fields. They generate the _builders_ from it, classes to write queries in Java, and then generate the client from their queries: see the xref:user-guide.adoc[user guide].
+
+This page is for the contributors: the modules, and how a query becomes a client.
+
+== Modules
+
+There is a module for each part which is not written by the user:
+
+[plantuml,modules,svg]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<module>> #D6E6F7
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "**Schemas**\n//graphql-schema-reader//" <<module>> as schema
+rectangle "**BuilderGenerator**\n//graphql-builder-generator//" <<module>> as builderGenerator
+rectangle "builders" <<generated>> as builders
+rectangle "//graphql-builder-api//" <<module>> as api
+rectangle "queries,\nwritten by hand" <<manual>> as queries
+rectangle "**SmallRyeClientGenerator**\n**SpringClientGenerator**\n**DocumentGenerator**\n**SmallRyeDynamicClientGenerator**\n//graphql-client-generator//" <<module>> as clientGenerator
+rectangle "client" <<generated>> as client
+
+schema -right-> builderGenerator : "types  "
+builderGenerator -right-> builders : "writes  "
+builders .right.> api : "extends  "
+schema -down-> clientGenerator : " types"
+queries .up.> builders : " uses"
+queries -left-> clientGenerator : "SelectedOperations  "
+clientGenerator -down-> client : " writes"
+....
+
+Blue: the modules of this project. Green: the generated code. Yellow: the queries of a project.
+
+A solid arrow is what one part gives to the next one, when the generators run. A dashed arrow is a dependency between classes, when the code is compiled.
+
+[cols="1,3"]
+|===
+|Module |Role
+
+|`graphql-builder-api` |Base classes of the builders, and the description of the selected operations (`SelectedOperations`). Java, without dependency
+|`graphql-schema-reader` |Gets the schema of a server, and reads it. Also the functions which both generators need (package `internal`, not for other projects)
+|`graphql-builder-generator` |Generates the builders: `BuilderGenerator`
+|`graphql-client-generator` |Generates the clients: `SmallRyeClientGenerator`, `SpringClientGenerator`, `DocumentGenerator`, `SmallRyeDynamicClientGenerator`
+|`examples/countries` |The project of the xref:user-guide.adoc[user guide], a separate build for Gradle, Maven and JBang
+|`examples/countries-quarkus` |The same project as xref:outputs.adoc#type-safe-client[a Quarkus application], for Gradle and Maven
+|`examples/countries-spring` |The same project with xref:outputs.adoc#spring[the client for Spring], for Gradle and Maven
+|`fixture` |Tests of the generators with `library.graphql`, a schema with the special cases, and with the examples of the documentation
+|`test-server` |A GraphQL server for the tests, it validates the queries it receives
+|===
+
+The generators are in Kotlin with https://github.com/jmini/genovify[Genovify]. They do not know each other: `graphql-builder-api` is what the builders and the generators of clients have in common.
+
+Only `graphql-builder-api`, `graphql-schema-reader`, `graphql-builder-generator` and `graphql-client-generator` are published.
+
+== From the queries to the client
+
+. **The builders record what is selected.** They give `SelectedOperations`: Java records with the names of the fields, and the _hints_, which say how the Java code should look, such as the name of a class. The types of the fields are not in it.
+. **`Selections` resolves the names with the schema**: fields, arguments, scalars. A name which does not exist, or an empty selection, is an error with the path of the field.
+. **`ClassNames` gives a name to each different selection of a type**, the list of its fields in a query. `ClientModel` lists the classes, the operations, their parameters and the shared interfaces.
+. **A generator writes the files** with Genovify.
+
+`OperationDocuments` starts from the result of `Selections` and writes the text of the queries, for `DocumentGenerator`, `SmallRyeDynamicClientGenerator` and `SpringClientGenerator`. `OperationVariables` writes their variables as JSON, for `DocumentGenerator`.
+The type-safe client of SmallRye has no text: SmallRye writes the query from the classes when the client runs. That is why a class can not contain itself.
+
+`SchemaDataGenerator` needs no query: it writes the Java code which creates the objects of a schema, for example as data of a test.
+
+== Add a kind of client
+
+A generator is a class with a schema, and a function from `SelectedOperations` to `SourceFile`:
+
+* with the text of the queries, start from `OperationDocuments`: `DocumentGenerator` is a few lines;
+* with a class for each selection, start from `ClientModel`, as `SmallRyeClientGenerator` and `SpringClientGenerator` do. `ModelGenerator` writes the classes, `ModelAnnotations` says how the client reads them.
+
+== Tests
+
+`fixture` runs everything on a real server: the generated builders compile, the queries written with them compile, the generated clients compile,
+and the server of the tests refuses a query which is not valid.

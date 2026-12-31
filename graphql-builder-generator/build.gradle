@@ -1,0 +1,12 @@
+plugins {
+    id 'fr.jmini.gradle.java-format-conventions'
+    id 'fr.jmini.gradle.kotlin-conventions'
+    id 'fr.jmini.gradle.published-conventions'
+}
+
+description = 'Generates the builders of a GraphQL schema'
+
+dependencies {
+    api project(':graphql-schema-reader')
+    implementation libs.genovify.java
+}

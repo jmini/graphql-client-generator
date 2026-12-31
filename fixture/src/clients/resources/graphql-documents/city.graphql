@@ -1,0 +1,6 @@
+query city($id: Int!) {
+    city(cityId: $id) {
+        name
+        symbol
+    }
+}

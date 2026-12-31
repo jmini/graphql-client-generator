@@ -1,0 +1,11 @@
+* xref:user-guide.adoc[User guide]
+* xref:why-builders.adoc[Why builders]
+* Reference
+** xref:queries.adoc[Write queries]
+** xref:outputs.adoc[Choose the client]
+* xref:case-study-gitlab.adoc[Case study]
+* Project
+** xref:architecture.adoc[Architecture]
+** xref:adr/index.adoc[Decisions]
+** xref:build.adoc[Build and release]
+** https://github.com/{gh-repo-owner}/{gh-repo-name}[GitHub]

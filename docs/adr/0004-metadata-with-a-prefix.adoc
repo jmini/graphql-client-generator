@@ -1,0 +1,19 @@
+= 4. What is not in the query starts with `$_`
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+A _builder_ is a Java class for a type of the schema, with a method for each field: a query is written with it. A _hint_ is what a query can not say, such as the name of a generated class.
+
+A builder needs functions which are not fields: hints, all the fields, the types of a union. A schema can have a field with any name, such as `hints`.
+
+== Decision
+
+The names of these functions start with `$_`: `$_hints(..)`, `$_addAllFields()`, `$_onAttribute(..)`. A name in GraphQL has no `$`, there is no conflict.
+
+== Consequences
+
+* The two kinds of functions are easy to see in a query.
+* In Kotlin, these names need backticks.

@@ -1,0 +1,22 @@
+= 5. A class has the selected fields only
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+The _selection_ of a type is the list of its fields in a query. A field has either a value, a _scalar_ (a text, a number, ..) or an enum, or a content: other fields.
+
+With one class for each type of the schema, most getters return `null`, and nobody knows which ones.
+
+== Decision
+
+A class is generated for each different selection of a type. The same fields give the same class.
+
+`$_addAllFields()` selects the scalars and the enums, never a field with a content.
+
+== Consequences
+
+* A getter is there if and only if the field is in the query.
+* No recursion: each level is written in the query. SmallRye would refuse a class which contains itself.
+* Several classes for one type, see xref:0006-numbered-names-and-shared-interfaces.adoc[ADR 6].

@@ -1,0 +1,24 @@
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+def smallryeVersion = '2.18.6'
+
+dependencies {
+    implementation "io.smallrye:smallrye-graphql-client-implementation-vertx:$smallryeVersion"
+    implementation "io.smallrye:smallrye-graphql-api:$smallryeVersion"
+}
+
+compileJava {
+    // The variables of the queries have the names of the parameters: $code, not $arg0
+    options.compilerArgs << '-parameters'
+}
+
+tasks.register('run', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'example.Main'
+}

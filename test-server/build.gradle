@@ -1,0 +1,11 @@
+plugins {
+    id 'fr.jmini.gradle.java-format-conventions'
+    id 'fr.jmini.gradle.kotlin-conventions'
+}
+
+description = 'A GraphQL server for the tests: it validates the queries, and answers with the values of the test'
+
+dependencies {
+    api libs.graphql.java
+    implementation libs.jackson.databind
+}

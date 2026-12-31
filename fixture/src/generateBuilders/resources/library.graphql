@@ -1,0 +1,119 @@
+"What the superheroes schema does not have: arguments of nested fields, an interface, custom scalars"
+type Query {
+  "Find a node by its ID."
+  node(id: ID!): Node
+  nodes(ids: [ID!]!, first: Int = 10): [Node!]!
+  library(name: String!): Library
+  booksSince(date: DateTime!): [Book!]!
+  search(filter: BookFilter, text: String): [SearchResult!]!
+  "The shelves of each room"
+  shelves(positions: [[Int!]!]!, filter: ShelfFilter): [[Shelf!]!]!
+}
+
+type Mutation {
+  addBook(input: AddBookInput!): AddBookPayload
+  updateBook(input: UpdateBookInput!): UpdateBookPayload
+}
+
+interface Node {
+  id: ID!
+  "Date & time, <b>UTC</b>"
+  createdAt: DateTime
+}
+
+union SearchResult = Book | Author | Magazine
+
+type Library {
+  name: String!
+  books(first: Int, after: String, filter: BookFilter): BookConnection!
+}
+
+type BookConnection {
+  nodes: [Book]
+  "The next page"
+  endCursor: String
+}
+
+type Book implements Node {
+  id: ID!
+  createdAt: DateTime
+  title: String!
+  class: BookClass
+  rating: Float
+  "A DateTime, declared with the wrong type"
+  publishedAt: String
+  oldTitle: String @deprecated(reason: "Use title")
+  author: Author
+  reviews(minimum: Int! = 1, language: String!): [String!]!
+}
+
+type Author implements Node {
+  id: ID!
+  createdAt: DateTime
+  name: String!
+  books(first: Int): BookConnection
+}
+
+type Magazine implements Node {
+  id: ID!
+  createdAt: DateTime
+  issue: Int
+  "A DateTime, declared with the wrong type and corrected in the builders"
+  printedAt: String
+}
+
+"Lists of lists"
+type Shelf {
+  name: String!
+  labels: [[String!]!]!
+  openedAt: [[DateTime]]
+  rows: [[Book!]!]!
+}
+
+enum BookClass {
+  NOVEL
+  ESSAY
+}
+
+scalar DateTime
+
+input BookFilter {
+  default: Boolean
+  class: BookClass
+  since: DateTime
+  or: [BookFilter!]
+}
+
+input ShelfFilter {
+  labels: [[String!]!]
+  openedAt: [[DateTime!]!]
+}
+
+input AddBookInput {
+  title: String!
+  authorId: ID!
+  tags: [String!]
+}
+
+type AddBookPayload {
+  book: Book
+  errors: [String!]!
+}
+
+input UpdateBookInput {
+  id: ID!
+  title: String
+  createdAt: DateTime
+  details: BookDetailsInput
+}
+
+input BookDetailsInput {
+  language: String
+  pages: Int
+  sequel: UpdateBookInput
+}
+
+type UpdateBookPayload {
+  book: Book
+  errors: [String!]!
+}

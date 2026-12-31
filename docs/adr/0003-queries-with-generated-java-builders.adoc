@@ -1,0 +1,25 @@
+= 3. Write the queries with generated Java builders
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+A type-safe client is a set of classes with the fields of a query. Written by hand, they are long and easy to get wrong. Generated from the whole schema, they have too many fields, and the types contain each other without end.
+
+A query written as text has the right fields, but no place for the name of a class or the type of a scalar. The completion and the checks need a plugin of the IDE and another tool.
+
+== Decision
+
+Generate a builder for each type of the schema, in Java, as https://www.jooq.org/[jOOQ] does for a database. The queries of a project are written with the builders, the client is generated from the queries.
+
+The builders are a library for a server: one for all the projects.
+
+== Consequences
+
+* Autocompletion, and a query which does not match the schema does not compile.
+* The builders are in Java: any JVM project can use them, without Kotlin.
+* A big schema gives many classes: more than 3000 for GitLab, compiled once in the library.
+* A query can not be copied from an editor such as GraphiQL, it has to be translated.
+* The comparison with the other ways is in xref:../why-builders.adoc[Why builders].
+* The project which runs the client does not need the builders.

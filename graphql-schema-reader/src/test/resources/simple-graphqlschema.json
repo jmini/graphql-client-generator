@@ -1,0 +1,57 @@
+{
+    "__schema": {
+        "description": "Very simple schema",
+        "queryType": {
+            "name": "Query"
+        },
+        "mutationType": null,
+        "subscriptionType": null,
+        "types": [
+            {
+                "kind": "OBJECT",
+                "name": "Query",
+                "description": "Query root",
+                "fields": [
+                    {
+                        "name": "sayHello",
+                        "description": "Say hello",
+                        "args": [
+                            {
+                                "name": "name",
+                                "description": null,
+                                "type": {
+                                    "kind": "SCALAR",
+                                    "name": "String",
+                                    "ofType": null
+                                },
+                                "defaultValue": "\"World\""
+                            }
+                        ],
+                        "type": {
+                            "kind": "SCALAR",
+                            "name": "String",
+                            "ofType": null
+                        },
+                        "isDeprecated": false,
+                        "deprecationReason": null
+                    }
+                ],
+                "inputFields": null,
+                "interfaces": [
+                ],
+                "enumValues": null,
+                "possibleTypes": null
+            },
+            {
+                "kind": "SCALAR",
+                "name": "String",
+                "description": "Built-in String",
+                "fields": null,
+                "inputFields": null,
+                "interfaces": null,
+                "enumValues": null,
+                "possibleTypes": null
+            }
+        ]
+    }
+}

@@ -1,0 +1,116 @@
+// The examples are projects for Gradle and Maven, the one of the user guide also for JBang.
+// 'check' compiles them with Gradle, and does their steps with Maven: only the download and the program need the server.
+plugins {
+    id 'base'
+    id 'jvm-toolchains'
+}
+
+configurations {
+    mavenDistribution
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    mavenDistribution 'org.apache.maven:apache-maven:3.9.9:bin@zip'
+}
+
+def exampleVersion = '1.0.0' // the one written in the examples
+def exampleNames = ['countries', 'countries-quarkus', 'countries-spring']
+def workFolder = layout.buildDirectory.dir('maven-example')
+
+// A local repository with the modules of this build, as if they were released
+def mavenExampleRepository = tasks.register('mavenExampleRepository') {
+    def repository = workFolder.map { it.dir('repository/fr/jmini/graphql-client-generator') }
+    outputs.dir(repository)
+    ['graphql-builder-api', 'graphql-schema-reader', 'graphql-builder-generator', 'graphql-client-generator'].each { name ->
+        def jar = project(":$name").tasks.named('jar')
+        def pom = project(":$name").tasks.named('generatePomFileForMavenJavaPublication')
+        inputs.files(jar, pom)
+        doLast {
+            def folder = repository.get().dir("$name/$exampleVersion").asFile
+            folder.mkdirs()
+            new File(folder, "$name-${exampleVersion}.jar").bytes = jar.get().archiveFile.get().asFile.bytes
+            new File(folder, "$name-${exampleVersion}.pom").text = pom.get().destination.text
+                    .replaceAll('(<groupId>fr.jmini.graphql-client-generator</groupId>\\s*<artifactId>[a-z-]+</artifactId>\\s*<version>)[^<]+', '$1' + exampleVersion)
+        }
+    }
+}
+
+// A copy without the generated files: Maven has to generate them, and the result must be the same
+def examples = file('examples')
+def mavenExampleProject = tasks.register('mavenExampleProject', Sync) {
+    from(examples) {
+        exclude '**/build', '**/target', '**/.gradle', '**/*.gradle', '*/*/src/main/java/countries'
+    }
+    into workFolder.map { it.dir('projects') }
+    preserve {
+        include '**/target/**'
+    }
+}
+
+def mavenHome = tasks.register('mavenHome', Sync) {
+    from { zipTree(configurations.mavenDistribution.singleFile) }
+    into workFolder.map { it.dir('home') }
+}
+
+def launcher = project.extensions.getByType(JavaToolchainService).launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+def checkMavenExample = tasks.register('checkMavenExample') {
+    description = 'Generates the builders and the client of each example with Maven, and compiles its program'
+    group = 'verification'
+    dependsOn mavenHome
+    inputs.files(mavenExampleRepository, mavenExampleProject)
+    inputs.files(fileTree(examples) { include '*/*/src/main/java/countries/**' })
+    def marker = workFolder.map { it.file('checked.txt') }
+    outputs.file(marker)
+    def processes = objects.newInstance(Processes)
+    doLast {
+        def work = workFolder.get().asFile
+        def executable = System.getProperty('os.name').startsWith('Windows') ? 'mvn.cmd' : 'mvn'
+        def mvn = { File project, String... arguments ->
+            processes.operations.exec {
+                workingDir = project
+                environment 'JAVA_HOME', launcher.get().metadata.installationPath.asFile.path
+                commandLine new File(work, "home/apache-maven-3.9.9/bin/$executable").path, '-B', '-q',
+                        "-Dmaven.repo.local=$work/repository", "-Dmaven.repo.local.tail=${System.getProperty('user.home')}/.m2/repository"
+                args arguments
+            }
+        }
+        exampleNames.each { name ->
+            def example = new File(examples, name)
+            def project = new File(work, "projects/$name")
+            mvn(project, '-pl', 'codegen', 'exec:java@generate-builders')
+            mvn(project, '-pl', 'codegen', 'compile', 'exec:java@generate-client')
+            mvn(project, '-pl', 'app', 'compile')
+
+            ['codegen', 'app'].each { module ->
+                def generated = { File root ->
+                    def folder = new File(root, "$module/src/main/java/countries")
+                    def files = [:]
+                    folder.eachFileRecurse(groovy.io.FileType.FILES) { files[folder.relativePath(it)] = it.text }
+                    files
+                }
+                if (generated(project) != generated(example)) {
+                    throw new GradleException("Maven generates other files than the ones of $example/$module")
+                }
+            }
+        }
+        marker.get().asFile.text = 'ok'
+    }
+}
+
+interface Processes {
+    @Inject
+    ExecOperations getOperations()
+}
+
+tasks.named('check') {
+    dependsOn checkMavenExample
+    exampleNames.each { name ->
+        dependsOn gradle.includedBuild(name).task(':codegen:classes'), gradle.includedBuild(name).task(':app:classes')
+    }
+    // Quarkus checks the injection of the client when it builds the application
+    dependsOn gradle.includedBuild('countries-quarkus').task(':app:quarkusBuild')
+}

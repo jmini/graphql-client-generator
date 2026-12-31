@@ -1,0 +1,38 @@
+// The way from the schema to the program, included by several pages.
+// A page highlights its subject with the attribute here-builders, here-queries or here-client.
+:highlight: #line:C0392B;line.bold
+:legend-page:
+ifdef::here-builders,here-queries,here-client[:legend-page: Red border: the subject of this page.]
+ifdef::here-builders[:mark-builders: {highlight}]
+ifndef::here-builders[:mark-builders:]
+ifdef::here-queries[:mark-queries: {highlight}]
+ifndef::here-queries[:mark-queries:]
+ifdef::here-client[:mark-client: {highlight}]
+ifndef::here-client[:mark-client:]
+
+[plantuml,overview-{docname},svg,subs="attributes+"]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "**Schema**\nof the server" <<generated>> as schema
+rectangle "**Builders**\nJava classes\nto write queries" <<generated>> as builders {mark-builders}
+rectangle "**Queries**\nwritten in Java" <<manual>> as queries {mark-queries}
+rectangle "**Client**\na method for each query,\nclasses for the responses" <<generated>> as client {mark-client}
+rectangle "**Your program**" <<manual>> as program
+
+schema -right-> builders
+builders -right-> queries
+queries -right-> client
+client -right-> program
+....
+
+Yellow: what you write. Green: what is downloaded or generated. {legend-page}

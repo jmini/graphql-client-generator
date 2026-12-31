@@ -1,0 +1,19 @@
+= 10. One query, several outputs
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+An _output_ is what is generated from a query. In a _type-safe_ client, each query is a method, and the responses have their own classes.
+
+The type-safe client of SmallRye is the main use case. Other projects use another client, or only need the text of the query.
+
+== Decision
+
+The builders give a description of the queries (`SelectedOperations`) which does not know the outputs. Each output is a generator, which reads this description and the schema.
+
+== Consequences
+
+* A project can generate several outputs from the same queries.
+* A hint can be useless for an output: `className` changes nothing in a document.

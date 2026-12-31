@@ -1,0 +1,15 @@
+plugins {
+    id 'fr.jmini.gradle.java-format-conventions'
+    id 'fr.jmini.gradle.kotlin-conventions'
+    id 'fr.jmini.gradle.published-conventions'
+}
+
+description = 'Gets the schema of a GraphQL server, and reads it'
+
+dependencies {
+    api libs.genovify.core
+    api libs.graphql.schema.model
+    implementation libs.genovify.java
+    implementation libs.jackson.databind
+    testImplementation libs.genovify.testing
+}

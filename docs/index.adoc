@@ -1,0 +1,87 @@
+:github-readme: ../README.adoc
+:description: Generate type-safe GraphQL clients for Java from queries written in Java. For Quarkus (SmallRye GraphQL), Spring, or a program without framework.
+
+include::{github-readme}[tags=vardef]
+
+:projectpage: https://github.com/{gh-repo-owner}/{gh-repo-name}
+
+include::{github-readme}[tags=header]
+
+include::{github-readme}[tags=description]
+
+== How it works
+
+[plantuml,overview,svg]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<server>> #E4E4E4
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "GraphQL server" <<server>> as server
+rectangle "**Schema**\nthe types and fields of the server" <<generated>> as schema
+rectangle "**Builders**\nJava classes to write queries" <<generated>> as builders
+rectangle "**Your queries**\nwritten in Java" <<manual>> as queries
+rectangle "**Client**\none method for each query,\nclasses with the selected fields" <<generated>> as client
+rectangle "**Your program**" <<manual>> as program
+
+server --> schema : download
+schema --> builders : generate
+builders --> queries : write
+queries --> client : generate
+client --> program : call
+....
+
+Yellow: what you write. Green: what is downloaded or generated.
+
+All of this happens during the development, except the last arrow. Your program only needs the generated client, and a GraphQL library such as https://github.com/smallrye/smallrye-graphql[SmallRye GraphQL], which is the one of Quarkus, or https://spring.io/projects/spring-graphql[Spring for GraphQL].
+
+== When not to use it
+
+It is useful if you call a GraphQL server from Java, and want the compiler to check your queries. Something else is better if:
+
+* you have one short query which never changes: write its classes by hand;
+* the program chooses the fields when it runs;
+* your team shares its queries as GraphQL files, or you write an app for Android.
+
+The page xref:why-builders.adoc#when-to-choose-something-else[Why builders] names the other solutions.
+
+== Documentation
+
+Start here:
+
+* xref:user-guide.adoc[User guide]: from a server to a program which uses it, step by step, with JBang, Maven or Gradle
+
+To decide if it is for you:
+
+* xref:why-builders.adoc[Why builders]: the other ways to a Java client, the reasons for this one, and when something else is better
+
+Then, when you need it:
+
+* xref:queries.adoc[Write queries]: arguments, mutations, names of the classes
+* xref:outputs.adoc[Choose the client]: for Quarkus (SmallRye) or Spring, with classes for the responses; a client which returns JSON; or only the text of the queries, in files
+* xref:case-study-gitlab.adoc[Case study: GitLab]: a large API, with the builders in a library
+
+To work on this project:
+
+* xref:architecture.adoc[Architecture]: the modules, and how a query becomes a client
+* xref:adr/index.adoc[Architecture decision records]: why it is built this way
+* xref:build.adoc[Build and release]
+
+== Links
+
+* link:{projectpage}[GitHub project]
+* link:{issues}[Issue tracker]
+
+TIP: Do you want to improve this page? Please git-link:self[edit it on GitHub, edit].
+
+include::{github-readme}[tags=contact-section]
+
+include::{github-readme}[tags=license-section]

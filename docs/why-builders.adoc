@@ -1,0 +1,174 @@
+= Why builders
+:queries: ../fixture/src/queries/java/example/GuideQueries.java
+:library: ../fixture/src/queries/java/example/GuideLibraryQueries.java
+:test: ../fixture/src/test/java/example/GuideClientTest.java
+
+To call a GraphQL server from Java, you need classes for the responses. This page compares the ways to have them, says why GraphQL Client Generator uses _builders_, and when something else is better.
+
+A builder is a Java class for a type of the server, with a method for each of its fields. You write your queries with the builders. This one asks for the name of a country and the names of its languages:
+
+[source,java]
+----
+new CountriesCg()
+        .query(q -> q
+                .country(c -> c
+                        .name()
+                        .languages(l -> l.name())))
+        .build();
+----
+
+The builders are generated from the schema of the server, and the client is generated from the queries:
+
+:here-builders:
+include::_overview.adoc[]
+
+To see it in a complete project, read the xref:user-guide.adoc[user guide].
+
+== Four ways to a Java client
+
+[cols="3,3,3,3"]
+|===
+|Start from |You write |You get |Example
+
+|Nothing
+|The queries and the classes
+|What you wrote. A mistake is found when the program runs
+|https://quarkus.io/guides/smallrye-graphql-client[SmallRye GraphQL client] (Quarkus), alone
+
+|The schema
+|The query, at each call
+|One class for each type of the server. A field which is not in the query is `null`
+|https://netflix.github.io/dgs/generating-code-from-schema/[DGS Codegen]
+
+|The queries, as text
+|Files with GraphQL
+|Classes with the fields of each query
+|https://www.apollographql.com/docs/kotlin[Apollo Kotlin]
+
+|*The queries, in Java*
+|Java, with the builders
+|Classes with the fields of each query, and a method for each query
+|GraphQL Client Generator
+|===
+
+The last two start from the query. This is the important choice: only the query knows which fields the response has. With one class for each type, a `null` has two meanings, "the server has no value"
+and "the query did not ask", and the code which reads it can not see the difference.
+
+The rest of this page is about the last choice: why Java, and not text?
+
+== What the builders bring
+
+=== A place for what GraphQL can not say
+
+A query says which data you want. It does not say how the Java code should look: the name of a class, the Javadoc of a method, the interface which two classes share, the real type of a scalar.
+This is the main reason for the builders. In Java, you say it with a _hint_, next to the field it is about. Here, for a server which has a library with books, the hints give a name and a Javadoc to the method, and a name and an interface to the class:
+
+[source,java,indent=0]
+----
+include::{library}[tag=hint]
+----
+
+A text needs a second language for it: directives, comments, or a configuration file which refers to the query from outside. SmallRye has an experimental generator which starts from a text, and its
+https://github.com/smallrye/smallrye-graphql/tree/main/client/generator[documentation] names this limit: the nested types need explicit names, and the syntax of GraphQL has no place for them.
+
+So you design the client, not only its queries. The next examples use a server with superheroes and their cities. These two queries select different fields, so they give two classes. Both classes are a `City`:
+
+[source,java,indent=0]
+----
+include::{queries}[tag=cities]
+----
+
+The interface `City` is generated, with the fields that both have. So a method can accept both classes:
+
+[source,java,indent=0]
+----
+include::{test}[tag=print]
+----
+
+And a list can contain both. Each object keeps its own data, here the superheroes of a `CityWithResidents`:
+
+[source,java,indent=0]
+----
+include::{test}[tag=list]
+----
+
+GraphQL has fragments to share fields between queries, but no words to say that two results are both a city.
+
+See xref:queries.adoc#hints[all the hints].
+
+=== The compiler knows the schema
+
+When the server changes, generate the builders again from its new schema. The compiler, and not a user, finds what is broken:
+
+[cols="4,5"]
+|===
+|Change of the server |What happens
+
+|A field or an argument of a query is removed or renamed
+|The query does not compile
+
+|A field gets a content, or loses it
+|The query does not compile
+
+|The type of a field changes, for example from `Int` to `String`
+|The query compiles. The generated getter has another type, and the program which uses it does not compile
+
+|A new argument is required
+|The generated method has one more parameter, and the program which calls it does not compile
+
+|A field is deprecated
+|The method of the builder is `@Deprecated`: the IDE and the compiler show it, before the field is removed
+
+|A field can now be `null`
+|*Nothing*. The generated code does not contain this information for a response
+|===
+
+The generated client is Java code in your repository: the diff shows the effect of a new schema.
+
+=== The help of the IDE, without a plugin
+
+* The completion proposes the fields of the type, with the description of the schema as Javadoc, as an editor such as GraphiQL does in the browser.
+* "Find usages" on a method of a builder gives all the queries which use a field of the server.
+* It works in each Java IDE, and in a script run with JBang.
+
+=== Queries are values
+
+A selection is an object: put it in a constant and use it several times, or create it in a method. GraphQL has fragments to share fields, but a method can have parameters. `BookCgBuilder` is the builder for the type `Book` of the server with the library:
+
+[source,java,indent=0]
+----
+include::{library}[tag=method]
+----
+
+The same goes for the hints: one method can apply the conventions of your project to the results of all the mutations.
+
+=== One query, several clients
+
+The query does not depend on the library which sends it. The same Java code gives a client for Quarkus, a client for Spring, or the documents for another library: see xref:outputs.adoc[Choose the client].
+
+=== Only for the development
+
+The builders and the queries are not in your program. It contains the generated classes, which are simple and can be read and debugged, and nothing builds a query when it runs.
+
+== Objections
+
+"With text, the tools check the query against the schema too."::
+True. Apollo https://www.apollographql.com/docs/kotlin[validates the operations] when it generates the code, and there are plugins for the completion in the IDE. If you start from text with such a tool, a removed field is found too.
+The builders do it with the compiler only, but this alone is not a reason to choose them. The hints and the reuse are.
+
+"Everybody knows GraphQL, nobody knows your builders."::
+True as well. The query has the same shape, with the names of the server, but you can not paste it from GraphiQL: you have to translate it. In the other direction, xref:outputs.adoc#documents[`DocumentGenerator`] writes the text of your queries and their variables, to try them in such an editor.
+
+"There are two generators to run."::
+Yes, one for the builders and one for the client, and this is the price. The builders change only with the schema, and for a public API they can be a library that others use: see xref:case-study-gitlab.adoc[the case study].
+
+"A big API gives thousands of classes."::
+Yes: more than 3000 for GitLab. They are compiled once, in their own module or library, and are not in your program.
+
+== When to choose something else
+
+* *One short query which never changes*: write its classes by hand.
+* *The program chooses the fields when it runs*: use the https://smallrye.io/smallrye-graphql/[dynamic client of SmallRye], which sends any text and returns JSON, or a tool with builders in the program such as DGS Codegen.
+* *Your team writes and shares the queries as GraphQL files*, for example with a web application: use a generator which starts from these files.
+* *An app for Android, or for several platforms with Kotlin*: use Apollo Kotlin. It is a generator and also the library which sends the queries, with a cache for the app.
+GraphQL Client Generator has no library of its own: it generates code for the one that you already use, and today this code is Java.

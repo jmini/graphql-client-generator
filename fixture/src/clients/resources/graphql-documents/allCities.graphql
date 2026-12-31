@@ -1,0 +1,9 @@
+query allCities {
+    allCities {
+        name
+        symbol
+        superheroes {
+            name
+        }
+    }
+}

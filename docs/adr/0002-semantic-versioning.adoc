@@ -1,0 +1,31 @@
+= 2. Semantic versioning
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+A project uses the generators during the development, and commits the generated code. A new version can change the API of the generators, and also the code which they generate: the program
+of the user calls this code.
+
+== Decision
+
+The versions follow https://semver.org[Semantic Versioning 2.0.0], from `1.0.0`. All the modules are released together, with the same version.
+
+[cols="1,4"]
+|===
+|Version |What can change
+
+|Major |The API is not compatible, or the same schema and queries give builders or a client that the existing code can not use without a change
+|Minor |New functions and options. The generated code can have more, or be written differently, but the code which uses it still compiles and does the same
+|Patch |Corrections. The generated code only changes where it was wrong
+|===
+
+The public API is what is public in the published modules, without the packages `internal` (xref:0012-a-module-for-each-step.adoc[ADR 12]).
+A change of the server is not a change of version: another schema gives other builders.
+
+== Consequences
+
+* The names of the generated classes and methods are part of the contract. To change a rule for the names needs a major version.
+* After a minor update, a project generates its builders and its client again, and commits the difference.
+* Builders which were generated with an older minor version still work with a newer `graphql-builder-api`, so a library of builders does not force its version on its users.

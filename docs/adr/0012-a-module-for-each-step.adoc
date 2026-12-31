@@ -1,0 +1,22 @@
+= 12. A module for each step
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+The project generates _builders_ from the schema of a server. The user writes queries with these classes, and the _client_ is generated from the queries.
+
+The generator of the builders and the generators of the clients share only the reading of the schema and a few functions, and never call each other. They have different users: a library of builders needs the first one, a project with queries needs the others.
+
+== Decision
+
+One module for each step: `graphql-schema-reader` gets the schema, `graphql-builder-generator` generates the builders, `graphql-client-generator` generates the client. Each one has its own package.
+
+`graphql-builder-api` is the contract between the steps: the generated builders extend it, the generators of the clients read the `SelectedOperations` which it gives.
+
+== Consequences
+
+* `graphql-builder-generator` does not depend on `graphql-builder-api`: it writes the names of its classes. The tests compile the result.
+* The functions which both generators need are public, in the package `fr.jmini.gqlcg.schema.internal`. They can change in any version.
+* All the generators of clients are in one module. An output with its own dependencies could have its own module later.

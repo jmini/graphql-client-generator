@@ -1,0 +1,32 @@
+pluginManagement {
+    includeBuild('build-logic')
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    // Loads the jar with all the plugins 'fr.jmini.gradle.*', no version is needed in the 'build.gradle' files
+    id 'fr.jmini.gradle.java-conventions' version '1.0.0' apply false
+    // Downloads the JDK of the toolchain if it is not installed
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+// Not the name of the module 'graphql-client-generator': both would have the same coordinates
+rootProject.name = 'graphql-client-generator-root'
+
+include(':graphql-builder-api')
+include(':graphql-schema-reader')
+include(':graphql-builder-generator')
+include(':graphql-client-generator')
+
+// Not published: tests of the generators, and a GraphQL server for them
+include(':fixture')
+include(':test-server')
+
+// The examples, separate builds as the one of a user. Here they use the modules of this build, not the published ones
+includeBuild('.')
+includeBuild('examples/countries')
+includeBuild('examples/countries-quarkus')
+includeBuild('examples/countries-spring')

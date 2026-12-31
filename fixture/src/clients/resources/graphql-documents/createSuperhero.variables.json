@@ -1,0 +1,7 @@
+{
+    "superhero": {
+        "city": "<CityInput>",
+        "gender": "<Gender>",
+        "name": "<String>"
+    }
+}

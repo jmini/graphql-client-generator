@@ -1,0 +1,26 @@
+= 6. Number the classes, and share interfaces on request
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+A _hint_ is written in a query, and says how the generated code should look: `className(..)` and `interfaceName(..)` are two of them.
+
+Two queries can select different fields of the same type, so one type of the schema gives several classes. Each one needs a name.
+
+The code which uses the clients often wants to handle all these classes in the same way.
+
+== Decision
+
+The classes are numbered: `City`, `City2`. `className(..)` gives another name.
+
+`interfaceName(..)` gives an interface to a class. The generated interface has the getters of the fields which all its classes have. A qualified name is an existing interface, which is not generated.
+
+If the interface has the name of the type, the classes are `City1`, `City2`.
+
+== Consequences
+
+* A query can be written without thinking about names first.
+* A number can change when a query is added: a name is better for a class which is used in the code.
+* A list in a shared interface has a wildcard, `List<? extends City>`: a `List<City1>` is not a `List<City>`.

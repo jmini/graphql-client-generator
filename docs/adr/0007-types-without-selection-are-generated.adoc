@@ -1,0 +1,18 @@
+= 7. Generate the types of a union which are not selected
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+The client of SmallRye fails when a value has a type which it does not know. A query often selects some types of a union only.
+
+== Decision
+
+The types without selection are generated too, as empty classes nested in the interface.
+
+== Consequences
+
+* The client works for all the types of the schema, not for the ones which are added later.
+* The code can not use them by accident as if they had fields.
+* To remove when https://github.com/smallrye/smallrye-graphql/issues/2224[smallrye-graphql#2224] is solved.

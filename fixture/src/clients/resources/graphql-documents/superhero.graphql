@@ -1,0 +1,20 @@
+query superhero($heroId: Int!) {
+    superhero(heroId: $heroId) {
+        gender
+        name
+        city {
+            name
+            symbol
+        }
+        abilities {
+            __typename
+            ... on Attribute {
+                name
+                rating
+            }
+            ... on Superpower {
+                name
+            }
+        }
+    }
+}

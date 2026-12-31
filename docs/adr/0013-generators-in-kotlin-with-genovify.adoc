@@ -1,0 +1,17 @@
+= 13. Write the generators in Kotlin, with Genovify
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+Written in Java, with a string builder or with a syntax tree, a generator is longer than the code it generates, and hard to read.
+
+== Decision
+
+The generators of the builders and of the clients are in Kotlin and use https://github.com/jmini/genovify[Genovify]. What they generate, and what the generated code needs, is in Java.
+
+== Consequences
+
+* The generators can be called from a test in Java or in Kotlin.
+* The modules of the generators depend on the Kotlin standard library, the generated code does not.

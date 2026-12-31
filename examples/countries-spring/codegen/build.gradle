@@ -1,0 +1,37 @@
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'fr.jmini.graphql-client-generator:graphql-builder-generator:1.0.0'
+    implementation 'fr.jmini.graphql-client-generator:graphql-client-generator:1.0.0'
+}
+
+tasks.register('downloadSchema', JavaExec) {
+    workingDir = rootDir
+    classpath = configurations.runtimeClasspath
+    mainClass = 'fr.jmini.gqlcg.schema.DownloadSchema'
+    args 'https://countries.trevorblades.com/', 'codegen/countries-graphqlschema.json'
+}
+
+tasks.register('generateBuilders', JavaExec) {
+    mustRunAfter 'downloadSchema'
+    workingDir = rootDir
+    classpath = configurations.runtimeClasspath
+    mainClass = 'fr.jmini.gqlcg.builder.GenerateBuilders'
+    args 'codegen/countries-graphqlschema.json', 'codegen/src/main/java', 'countries.builder', 'CountriesCg'
+}
+
+tasks.register('generateClient', JavaExec) {
+    workingDir = rootDir
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'example.GenerateClient'
+}
+
+compileJava {
+    mustRunAfter 'generateBuilders'
+}

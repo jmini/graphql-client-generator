@@ -1,0 +1,67 @@
+//tag::vardef[]
+:gh-repo-owner: jmini
+:gh-repo-name: graphql-client-generator
+:project-name: GraphQL Client Generator
+:branch: main
+:twitter-handle: j2r2b
+:license: http://www.apache.org/licenses/LICENSE-2.0
+:license-name: Apache 2.0 License
+
+:git-repository: {gh-repo-owner}/{gh-repo-name}
+:homepage: https://{gh-repo-owner}.github.io/{gh-repo-name}/
+:issues: https://github.com/{git-repository}/issues
+//end::vardef[]
+
+//tag::header[]
+= {project-name}
+Jeremie Bresson
+
+Type-safe GraphQL clients for Java, generated from queries written in Java. For Quarkus, Spring, or a program without framework.
+
+//end::header[]
+
+//tag::description[]
+A GraphQL query chooses its fields, so each query has its own response. In Java, you often either write the classes for it by hand, or generate one class for each type of
+the server, where most fields are `null` because the query did not ask for them.
+
+This project generates the _client_ **from your queries**: a method for each query, and classes for its response. Write a query in Java, with the completion of the IDE. What the server does not have does not compile:
+
+[source,java]
+----
+new CountriesCg()
+        .query(q -> q
+                .country(c -> c
+                        .name()
+                        .languages(l -> l.name())))
+        .build();
+----
+
+Generate the client, and use it. Here `client` is the generated interface `CountriesClientApi`, and the query `country` is its method. The classes have the fields of the query, and no others:
+
+[source,java]
+----
+Country country = client.country("CH");
+country.getLanguages().get(0).getName();
+country.getCapital(); // does not compile: the query does not ask for it
+----
+
+The _builders_, the classes such as `CountriesCg` to write the queries, are generated too, from the _schema_ of the server: the description of its types and fields.
+//end::description[]
+
+== Project Homepage
+
+Visit the link:{homepage}[project home page] to know more about this project. Start with the link:docs/user-guide.adoc[user guide].
+
+//tag::contact-section[]
+== Get in touch
+
+Use the link:{issues}[{project-name} issue tracker] on GitHub.
+
+You can also contact me on Twitter: link:https://twitter.com/{twitter-handle}[@{twitter-handle}]
+//end::contact-section[]
+
+//tag::license-section[]
+== License
+
+link:{license}[{license-name}]
+//end::license-section[]

@@ -1,0 +1,25 @@
+= Architecture decision records
+
+GraphQL Client Generator generates Java clients for a GraphQL server, from queries which are written in Java: see the xref:../index.adoc[home page]. These records say why it is built this way.
+
+One file per decision, in the format described in xref:0001-record-architecture-decisions.adoc[ADR 1].
+
+[cols="1,8,2"]
+|===
+|# |Decision |Status
+
+|xref:0001-record-architecture-decisions.adoc[1] |Record architecture decisions |accepted
+|xref:0002-semantic-versioning.adoc[2] |Semantic versioning |accepted
+|xref:0003-queries-with-generated-java-builders.adoc[3] |Write the queries with generated Java builders |accepted
+|xref:0004-metadata-with-a-prefix.adoc[4] |What is not in the query starts with `$_` |accepted
+|xref:0005-selected-fields-only.adoc[5] |A class has the selected fields only |accepted
+|xref:0006-numbered-names-and-shared-interfaces.adoc[6] |Number the classes, and share interfaces on request |accepted
+|xref:0007-types-without-selection-are-generated.adoc[7] |Generate the types of a union which are not selected |accepted
+|xref:0008-inputs-have-all-their-fields.adoc[8] |An input object has all its fields, unless some are selected |accepted
+|xref:0009-correct-the-scalars-in-the-builders.adoc[9] |Correct the scalars of the schema in the builders |accepted
+|xref:0010-one-query-several-outputs.adoc[10] |One query, several outputs |accepted
+|xref:0011-the-client-for-spring-is-a-class.adoc[11] |The client for Spring is a class |accepted
+|xref:0012-a-module-for-each-step.adoc[12] |A module for each step |accepted
+|xref:0013-generators-in-kotlin-with-genovify.adoc[13] |Write the generators in Kotlin, with Genovify |accepted
+|xref:0014-generated-files-are-committed.adoc[14] |The generated files are committed, and updated by a test |accepted
+|===

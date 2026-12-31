@@ -1,0 +1,4 @@
+rootProject.name = 'countries-spring'
+
+include('codegen')
+include('app')

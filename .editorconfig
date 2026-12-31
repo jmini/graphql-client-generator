@@ -1,0 +1,51 @@
+# Formatting shared by the build and the IDE:
+#   - ktlint (run by Spotless) reads this file
+#   - IntelliJ IDEA reads it too, so "Reformat Code" and './gradlew spotlessCheck' agree
+# This is the only place where the style of the Kotlin code is defined: no '.idea/codeStyles'.
+#
+# After a change of this file, run './gradlew --stop': the Gradle daemon keeps the values.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+max_line_length = 120
+
+[*.{kt,kts}]
+# The style of ktlint, derived from the official Kotlin coding conventions
+ktlint_code_style = ktlint_official
+
+# Deviations from the standard rules of ktlint: keep this list minimal.
+# 'spotlessApply' must always be able to make 'spotlessCheck' pass: only rules which ktlint can not correct are here.
+#
+# ktlint does not wrap a long string or comment. 'max_line_length' is still used by the rules which wrap the code.
+ktlint_standard_max-line-length = disabled
+
+# Trailing commas: ktlint adds them, IntelliJ keeps them
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+
+# Same order of the imports for ktlint and for "Optimize Imports" of IntelliJ
+ij_kotlin_imports_layout = *,java.**,javax.**,kotlin.**,^
+
+# Alignment of IntelliJ, as documented by ktlint
+ij_kotlin_code_style_defaults = KOTLIN_OFFICIAL
+ij_kotlin_name_count_to_use_star_import = 2147483647
+ij_kotlin_name_count_to_use_star_import_for_members = 2147483647
+ij_kotlin_packages_to_use_import_on_demand = unset
+
+[*.{json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+indent_size = 2
+# Two trailing spaces are a line break in Markdown
+trim_trailing_whitespace = false
+
+[*.bat]
+end_of_line = crlf

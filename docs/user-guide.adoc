@@ -1,0 +1,363 @@
+= User guide
+:example: ../examples/countries
+:codegen: {example}/codegen/src/main/java
+:app: {example}/app/src/main/java
+:generator-version: 1.0.0
+:tabs-sync-option:
+:fold: tags
+
+GraphQL Client Generator generates the Java _client_ of a GraphQL server from your queries: a method for each query, and classes for the responses, which have the fields of the query and no others.
+You write the queries in Java, with the _builders_: classes which are generated from the _schema_ of the server, the description of its types and fields.
+
+This guide creates a first project, from an empty folder: a small program which reads data from a public GraphQL server. At the end, you know what to run when a query or the server changes.
+
+If you do not know GraphQL, read https://graphql.org/learn/queries/[Queries] first: it is enough for this guide. To compare with the other solutions, read xref:why-builders.adoc[Why builders].
+
+== What you will do
+
+include::_overview.adoc[]
+
+[cols="2,4,3,3"]
+|===
+|Step |What happens |Result |When to do it again
+
+|<<schema,Get the schema>> |Download the description of the server: the list of its types and fields |A JSON file |The server changed
+|<<builders,Generate the builders>> |The Java classes to write queries are generated from the schema |Java classes |The schema changed
+|<<queries,Write the queries>> |Choose the fields that you need, with the builders |**Your code** |You need other data
+|<<client,Generate the client>> |The client is generated from your queries |Java classes, used by your program |A query or the schema changed
+|===
+
+You only write the queries. The three other steps are small Java programs. Start them with the tool that you prefer: this guide has the commands for JBang, Maven and Gradle.
+
+== The example: a program with the countries of the world
+
+In this guide you create `countries`, a small Java program which calls a public GraphQL server.
+
+=== The server
+
+https://github.com/trevorblades/countries[Countries] is a public server with the countries of the world, their continents and their languages. It needs no account.
+Open https://countries.trevorblades.com/ in a browser to try a query.
+
+=== The files of the example
+
+The folder `countries` has two parts, because your program does not need the builders and the generators:
+
+----
+countries
+├── codegen                                 used during the development
+│   ├── countries-graphqlschema.json        the schema, downloaded
+│   └── src/main/java
+│       ├── countries/builder               the builders, generated
+│       └── example
+│           ├── CountriesQueries.java       your queries
+│           └── GenerateClient.java         starts the generator of the client
+└── app                                     your program
+    └── src/main/java
+        ├── countries/api                   the client, generated: its interface
+        ├── countries/model                 the client, generated: the classes of the responses
+        └── example/Main.java
+----
+
+The complete example is in the folder https://github.com/{gh-repo-owner}/{gh-repo-name}/tree/main/examples/countries[`examples/countries`] of the repository. The Java files are the same for the three tools.
+
+[#setup]
+=== Set up the tool
+
+You need Java 17 or later, and one of these tools. Create an empty folder `countries`, and run all the commands of this guide from it.
+
+[tabs]
+======
+JBang::
++
+--
+Install https://www.jbang.dev[JBang]. There is no file to write yet: it downloads what a command needs.
+--
+
+Maven::
++
+--
+Install https://maven.apache.org/install.html[Maven], then create these files.
+
+The file `pom.xml`:
+
+[source,xml]
+----
+include::{example}/pom.xml[]
+----
+
+The file `codegen/pom.xml`. Its dependencies are the generators, and each `execution` is one step:
+
+[source,xml]
+----
+include::{example}/codegen/pom.xml[]
+----
+
+The file `app/pom.xml`. It has the client of SmallRye, and nothing from GraphQL Client Generator:
+
+[source,xml]
+----
+include::{example}/app/pom.xml[]
+----
+--
+
+Gradle::
++
+--
+Install https://docs.gradle.org/current/userguide/installation.html[Gradle], in a version which https://docs.gradle.org/current/userguide/compatibility.html[supports your version of Java]. Then create these files.
+
+The file `settings.gradle`:
+
+[source,groovy]
+----
+include::{example}/settings.gradle[]
+----
+
+The file `codegen/build.gradle`. Its dependencies are the generators, and each `JavaExec` task is one step:
+
+[source,groovy]
+----
+include::{example}/codegen/build.gradle[]
+----
+
+The file `app/build.gradle`. It has the client of SmallRye, and nothing from GraphQL Client Generator:
+
+[source,groovy]
+----
+include::{example}/app/build.gradle[]
+----
+
+The commands of this guide use the Gradle wrapper, `gradlew`. This command creates it:
+
+[source,shell]
+----
+gradle wrapper
+----
+--
+======
+
+[#schema]
+== Get the schema
+
+A GraphQL server can describe itself: this is the _introspection_. `DownloadSchema` asks for it, and writes the answer in a file:
+
+[tabs]
+======
+JBang::
++
+[source,shell,subs="attributes"]
+----
+jbang --main fr.jmini.gqlcg.schema.DownloadSchema \
+    fr.jmini.graphql-client-generator:graphql-schema-reader:{generator-version} \
+    https://countries.trevorblades.com/ codegen/countries-graphqlschema.json
+----
+
+Maven::
++
+[source,shell]
+----
+mvn -pl codegen exec:java@download-schema
+----
+
+Gradle::
++
+[source,shell]
+----
+./gradlew :codegen:downloadSchema
+----
+======
+
+You now have the file `countries-graphqlschema.json`. Commit it: the next steps do not need the server, and its history shows what changed on the server.
+
+TIP: If your server needs a login, set the environment variable `GRAPHQL_AUTHORIZATION`. Its value is sent as header `Authorization`, for example `Bearer <token>`.
+
+[#builders]
+== Generate the builders
+
+`GenerateBuilders` needs the schema, the source folder, a package, and the name of the class to start a query with:
+
+[tabs]
+======
+JBang::
++
+[source,shell,subs="attributes"]
+----
+jbang --main fr.jmini.gqlcg.builder.GenerateBuilders \
+    fr.jmini.graphql-client-generator:graphql-builder-generator:{generator-version} \
+    codegen/countries-graphqlschema.json codegen/src/main/java \
+    countries.builder CountriesCg
+----
+
+Maven::
++
+[source,shell]
+----
+mvn -pl codegen exec:java@generate-builders
+----
+
+Gradle::
++
+[source,shell]
+----
+./gradlew :codegen:generateBuilders
+----
+======
+
+There is now a class for each type of the server in `countries.builder`, such as `CountryCgBuilder` and `LanguageCgBuilder`, with a method for each field.
+You do not need to read them: the completion of the IDE shows what is inside.
+
+[#queries]
+== Write the queries
+
+Create `codegen/src/main/java/example/CountriesQueries.java`:
+
+[source,java]
+----
+include::{codegen}/example/CountriesQueries.java[]
+----
+
+Read it as the GraphQL query it describes:
+
+* `continents` and `country` are two queries of the server. Each one becomes a method of the client.
+* A _simple field_, which has a value such as a text, is a method without parameter: `.name()`. A field which contains others has a block: `+.languages(l -> l.name())+`.
+* `country` has a required argument, `code`. You do not write it: it becomes a parameter of the method.
+
+Optional arguments, mutations, unions, names of the classes: see xref:queries.adoc[Write queries].
+
+[#client]
+== Generate the client
+
+A short program gives the schema and the queries to the generator. Create `codegen/src/main/java/example/GenerateClient.java`:
+
+[source,java]
+----
+include::{codegen}/example/GenerateClient.java[lines=7..-1]
+----
+
+Run it:
+
+[tabs]
+======
+JBang::
++
+--
+Add these lines at the start of `GenerateClient.java`:
+
+[source,java]
+----
+include::{codegen}/example/GenerateClient.java[lines=1..5]
+----
+
+[source,shell]
+----
+jbang codegen/src/main/java/example/GenerateClient.java
+----
+--
+
+Maven::
++
+[source,shell]
+----
+mvn -pl codegen compile exec:java@generate-client
+----
+
+Gradle::
++
+[source,shell]
+----
+./gradlew :codegen:generateClient
+----
+======
+
+It prints what changed, for example `4 files generated, 4 written, 0 deleted`.
+
+WARNING: The packages `countries.api` and `countries.model` are only for generated code. The generator deletes their other Java files, which come from a previous run.
+
+The result is an interface, with one method for each query:
+
+[source,java]
+----
+include::{app}/countries/api/CountriesClientApi.java[]
+----
+
+And a class for each type that you selected: `Continent`, `Country` and `Language`. `Continent` has a code and a name, since the queries ask for them.
+It has no `getCountries()`, although the server has this field: no query selects it.
+
+== Use the client
+
+SmallRye implements the interface. Create `app/src/main/java/example/Main.java`:
+
+[source,java]
+----
+include::{app}/example/Main.java[lines=9..-1]
+----
+
+[tabs]
+======
+JBang::
++
+--
+Add these lines at the start of `Main.java`:
+
+[source,java]
+----
+include::{app}/example/Main.java[lines=1..7]
+----
+
+[source,shell]
+----
+jbang app/src/main/java/example/Main.java
+----
+--
+
+Maven::
++
+[source,shell]
+----
+mvn -pl app compile exec:java@run
+----
+
+Gradle::
++
+[source,shell]
+----
+./gradlew :app:run
+----
+======
+
+----
+AF Africa
+AN Antarctica
+AS Asia
+EU Europe
+NA North America
+OC Oceania
+SA South America
+Bern is the capital of Switzerland, in Europe
+- German
+- French
+- Italian
+----
+
+The generated files are normal sources: commit them, as the rest of your code.
+
+== When something changes
+
+[cols="2,3"]
+|===
+|Change |What to do
+
+|You need another field, or another query |Change `CountriesQueries`, then <<client,generate the client>>
+|The server has a new version |<<schema,Get the schema>>, <<builders,generate the builders>> and <<client,generate the client>>
+|===
+
+If the server removed a field that you use, `CountriesQueries` does not compile with the new builders: the error is in your query, at the line of this field.
+
+The generator of the client deletes the classes which are not needed any more. The one of the builders only prints their names, `Not generated any more, to delete: ..`: delete these files.
+
+== Next
+
+* xref:queries.adoc[Write queries]: all that a query can have
+* xref:outputs.adoc[Choose the client]: the options of this client, and the other ones
+** With xref:outputs.adoc#type-safe-client[Quarkus]: the same client, which Quarkus injects
+** With xref:outputs.adoc#spring[Spring]: only the generator of the client is different
+* xref:case-study-gitlab.adoc[Case study: GitLab]: a large API, with the builders in a library shared by several projects

@@ -1,0 +1,205 @@
+= Write queries
+:queries: ../fixture/src/queries/java/example/GuideQueries.java
+:library: ../fixture/src/queries/java/example/GuideLibraryQueries.java
+:clients: ../fixture/src/clients/java/guide
+:test: ../fixture/src/test/java/example/GuideClientTest.java
+
+You write your GraphQL queries in Java, with the _builders_: classes generated from the _schema_ of the server, the description of its types, with a method for each field. The _client_ is then generated from your queries: a method for each query, and classes for the responses.
+This page is the reference of what you can write, and of its effect on the client. To create a first project, read the xref:user-guide.adoc[user guide].
+
+:here-queries:
+include::_overview.adoc[]
+
+For example, this query asks for the name of each city:
+
+[source,java]
+----
+SelectedOperations queries = new SuperheroesCg() // <1>
+        .query(q -> q
+                .allCities(c -> c
+                        .name()))
+        .build(); // <2>
+----
+<1> The builder to start with. Its name was chosen when the builders were generated
+<2> The description of all your queries, for the xref:outputs.adoc[generator of the client]
+
+In GraphQL, it is `{ allCities { name } }`. The client has a method `List<City> allCities()`, and a class `City` with a `getName()`.
+
+The words of this page:
+
+* The _selection_ of a type is the list of its fields that you choose, here `name` for a city.
+* An _operation_ is a query or a mutation: one request to the server, and one method of the client.
+* A _hint_ says what a query can not say, such as the name of a Java class. It is given with `$_hints(..)`.
+
+The examples use two servers:
+
+* https://github.com/jmini/quarkus-graphql-superheroes[Superheroes and their cities]. The ability of a hero is an `Attribute` or a `Superpower`: in GraphQL, this is a _union_.
+* A library. Its field `books` returns a page of books, which are in the field `nodes`.
+
+A name which starts with `+$_+` is for the generator. All the others are the ones of the server. Only a name which Java does not allow for a method gets an underscore at the end: `+class_()+`, `+toString_()+`.
+
+== Fields
+
+* A _simple field_ has a value: a _scalar_, such as a text, a number or a date, or a constant of an enum. It is a method without parameter: `.name()`.
+* A field with a content has a block: `+.city(c -> c.name())+`.
+* `$_addAllFields()` selects the simple fields of a type, except the deprecated ones and the ones with a required argument. The fields with a content need their own selection, since types can contain each other without end.
+* For an interface or a union, `$_onAttribute(..)` selects the fields of one of the types, as `\... on Attribute` does in GraphQL.
+
+== Queries and mutations
+
+`+.query(q -> ..)+` and `+.mutation(m -> ..)+` start the two kinds of operations. Each field selected there is one operation, sent alone, and one method of the client.
+
+To have the same one twice, with different fields, give an alias with a hint. It is the name of the method, here `superheroesWithPowers()`:
+
+[source,java,indent=0]
+----
+include::{queries}[tag=alias]
+----
+
+== Names of the classes
+
+A class contains the selected fields. Two selections of a type with the same fields give one class.
+With different fields the classes are numbered, in the order of the queries: `City`, `City2`.
+
+A number can change when you add a query. Give a name to the classes that your code uses, with the hint `+$_hints(h -> h.className("SimpleCity"))+`.
+
+== Use a selection several times
+
+A builder is also a value: put a selection in a variable, and use it in several queries. Here `city` is a part of `hero`, and both can be given to an operation, as `.city(city)` or `.superhero(hero)`:
+
+[source,java,indent=0]
+----
+include::{queries}[tag=reuse]
+----
+
+The hint `interfaceName` is explained in <<shared-interfaces,Shared interfaces>>.
+
+== Arguments
+
+The required arguments are always parameters of the method. Select the optional ones that you need in a second block, here `first`, the number of books:
+
+[source,java,indent=0]
+----
+include::{library}[tag=argument]
+----
+
+`$_addAllArgs()` selects all of them.
+
+The name of a parameter is the name of the argument. For an argument of a field below the operation, it starts with the name of this field, or with its alias: `booksFirst`. To choose it, here for the query `city` with the selection `city`:
+
+[source,java,indent=0]
+----
+include::{queries}[tag=argument]
+----
+
+== Input objects
+
+An _input object_ is an object which is sent as an argument. All its fields are in the generated class. To have only some of them, select them. The required ones are always added, here the `id` of the book:
+
+[source,java,indent=0]
+----
+include::{library}[tag=input]
+----
+
+`$_addAllFields()` selects all the fields of an input object, for example before a hint on one of them.
+
+Some servers accept only one of the fields of an object, or give another meaning to `null` and to a field which is not sent. Select the object several times,
+with a name for each class and a common interface:
+
+[source,java]
+----
+include::../fixture/src/queries/java/example/LibraryQueries.java[tag=one-of,indent=0]
+----
+
+The field `details` has the type `DetailsChange`: your code gives it a `PagesChange`, which sends `null` when it has no value, or a `LanguageChange`.
+
+== Shared interfaces
+
+`SimpleCity`, the class of the selection `city` in <<use-a-selection-several-times>>, and `CityWithResidents` are two classes, and your code may need to handle both as a city.
+With the same `interfaceName`, they implement an interface which has the getters of the fields they have in common. The first class has it already, here is the second one, then the generated interface:
+
+[source,java,indent=0]
+----
+include::{queries}[tag=cycle]
+----
+
+[source,java]
+----
+include::{clients}/model/City.java[]
+----
+
+This test uses `client`, the generated client. It puts the two classes in one list:
+
+[source,java,indent=0]
+----
+include::{test}[tag=interface]
+----
+
+* The interface of input objects also has the setters.
+* If the interface has the name of the type and the classes have no name, they are `City1`, `City2`.
+* If the type of a common field has an interface too, the getter returns this interface: `Books getBooks()`, `List<? extends TitledBook> getNodes()`.
+* A qualified name is an existing interface: `interfaceName("com.foo.Payload")`. It is not generated.
+
+[#descriptions]
+== Javadoc
+
+The Javadoc of the client comes from the descriptions of the schema. The schema describes what the server has, not what your query does with it: several operations
+with the same field have the same description. A hint gives another one:
+
+[source,java,indent=0]
+----
+include::{library}[tag=description]
+----
+<1> The name and the Javadoc of the method. For a field below an operation, they are the ones of the field
+<2> The name and the Javadoc of the class
+
+The rules for the descriptions:
+
+* The fields, the arguments, the input objects and the shared interfaces have such a hint too, see <<hints,All the hints>>.
+* When several selections give the same class, describe it in one of them. Two different descriptions are an error.
+* A deprecation of the schema stays in the Javadoc.
+* The enums and the custom scalars are not selected in a query: they always have the description of the schema.
+
+[#hints]
+== All the hints
+
+A hint is given with `$_hints(..)`, in the block of what it is about.
+
+[cols="2,2,5"]
+|===
+|On |Hint |Effect
+
+.6+|a type
+|`alias("powers")` |Alias of the field in the query. For an operation, the name of the method
+|`description("Their powers.")` |<<descriptions,Javadoc>> of the field. For an operation, the one of the method
+|`className("Resident")` |Name of the generated class
+|`classDescription("..")` |Javadoc of the generated class
+|`interfaceName("City")` |Interface of the generated class. Can be called several times
+|`interfaceName("City", "..")` |Same, with the Javadoc of the generated interface
+
+.3+|a simple field
+|`alias("label")` |Alias of the field in the query
+|`description("..")` |Javadoc of the field
+|`scalar("DateTime")` |Scalar to use instead of the one of the schema, when the schema is not precise enough. To correct it for all the queries, see xref:case-study-gitlab.adoc#corrections[the case study]
+
+|the arguments of a field
+|`alias("name")`, `description(..)` |Same as for the type, in the block of the arguments: for a selection which is used several times
+
+.3+|an argument
+|`description("..")` |Description of the parameter, `@param` in the Javadoc of the method
+|`parameterName("id")` |Name of the parameter of the method
+|`nonNull()` |The parameter is required, even if the argument is optional
+
+.4+|an input object
+|`className(..)`, `classDescription(..)`, `interfaceName(..)` |Same as for a type
+|`nullable()`, on a field |Sends `null` when the field has no value. By default the field is not sent. For an update, `null` often means "remove"
+|`scalar(..)`, on a field |Same as for a simple field
+|`description(..)`, on a field |Same as for a simple field
+|===
+
+== Limits
+
+* *An argument in a selection which is used several times*: when this happens in one operation, the arguments have the same parameter name. It is the error `The parameters of the operation 'search' have the same name: [booksFirst]`. `parameterName(..)` does not help, since it is the same selection. Create the selection in a method, and give the name of the parameter to this method.
+* *A type which contains itself*: the class of a response can not contain itself, so each level is a selection of its own.
+* *An argument which is a list of lists*, such as `[[Int]]`, needs SmallRye GraphQL `2.14.1` or newer. An older version sends a wrong type, and the server refuses the query.
+* *Subscriptions*, the third kind of operation in GraphQL, are not supported.

@@ -1,0 +1,106 @@
+plugins {
+    id 'fr.jmini.gradle.java-format-conventions'
+    id 'fr.jmini.gradle.kotlin-conventions'
+}
+
+// Generates and runs what the example does not have: the examples of the other pages of the documentation, and the 'library.graphql'.
+// Also checks that the files generated in 'examples/countries' are up to date, and runs its client. Each one compiles the result of the previous one:
+//   generateBuilders: schema -> src/builders
+//   generateClients:  src/queries, written by hand with the builders -> src/clients
+//   test, spring3Test, spring4Test: run the clients
+sourceSets {
+    schema { kotlin.srcDir 'src/generateBuilders/kotlin'; resources.srcDir 'src/generateBuilders/resources' }
+    builders { java.srcDir '../examples/countries/codegen/src/main/java'; java.exclude 'example/**' }
+    queries {
+        java.srcDir '../examples/countries/codegen/src/main/java'
+        java.exclude '**/GenerateClient.java', 'countries/**'
+    }
+    generateClients
+    // The clients for Spring, with the same tests for two versions
+    springClients
+    spring3Test { java.srcDir 'src/springTest/java' }
+    spring4Test { java.srcDir 'src/springTest/java' }
+    clients { java.srcDir '../examples/countries/app/src/main/java'; java.exclude 'example/**' }
+}
+
+dependencies {
+    schemaImplementation project(':graphql-builder-generator')
+    schemaImplementation libs.genovify.testing
+    schemaImplementation libs.jackson.databind
+    schemaImplementation libs.graphql.java
+
+    buildersImplementation project(':graphql-builder-api')
+    queriesImplementation project(':graphql-builder-api')
+    queriesImplementation sourceSets.builders.output
+
+    generateClientsImplementation project(':graphql-client-generator')
+    generateClientsImplementation sourceSets.schema.output
+    generateClientsImplementation sourceSets.builders.output
+    generateClientsImplementation sourceSets.queries.output
+
+    clientsImplementation libs.bundles.typesafe.client
+
+    springClientsImplementation platform(libs.spring.boot3.dependencies)
+    springClientsImplementation libs.bundles.spring.client
+
+    // Spring Boot 3 has Jackson 2, Spring Boot 4 has Jackson 3
+    spring3TestImplementation platform(libs.spring.boot3.dependencies)
+    spring3TestRuntimeOnly libs.jackson.datatype.jsr310
+    spring4TestImplementation platform(libs.spring.boot4.dependencies)
+    spring4TestRuntimeOnly libs.jackson3.databind
+    ['spring3Test', 'spring4Test'].each {
+        add("${it}Implementation", libs.bundles.spring.client)
+        add("${it}Implementation", sourceSets.springClients.output)
+        add("${it}Implementation", sourceSets.schema.output)
+        add("${it}Implementation", project(':test-server'))
+        add("${it}Implementation", libs.jackson.databind)
+    }
+
+    testImplementation sourceSets.clients.output
+    testImplementation sourceSets.schema.output
+    testImplementation libs.smallrye.graphql.client.vertx
+    testImplementation project(':test-server')
+    testImplementation project(':graphql-schema-reader')
+
+    ['schema', 'generateClients', 'test', 'spring3Test', 'spring4Test'].each {
+        add("${it}Implementation", libs.junit.api)
+        add("${it}Implementation", libs.assertj.core)
+        add("${it}RuntimeOnly", libs.junit.engine)
+        add("${it}RuntimeOnly", libs.junit.launcher)
+    }
+}
+
+configurations {
+    generateClientsImplementation.extendsFrom schemaImplementation
+    testImplementation.extendsFrom clientsImplementation
+}
+
+def generateBuilders = tasks.register('generateBuilders', Test) {
+    doNotTrackState('It compares the generated files, which are not inputs: an edit by hand must be found')
+    testClassesDirs = sourceSets.schema.output.classesDirs
+    classpath = sourceSets.schema.runtimeClasspath
+}
+
+def generateClients = tasks.register('generateClients', Test) {
+    doNotTrackState('It compares the generated files, which are not inputs: an edit by hand must be found')
+    testClassesDirs = sourceSets.generateClients.output.classesDirs
+    classpath = sourceSets.generateClients.runtimeClasspath
+    mustRunAfter generateBuilders
+}
+
+tasks.named('compileBuildersJava') { mustRunAfter generateBuilders }
+tasks.named('compileClientsJava') {
+    mustRunAfter generateClients
+    // The variables of the queries have the name of the parameters
+    options.compilerArgs << '-parameters'
+}
+tasks.named('compileSpringClientsJava') { mustRunAfter generateClients }
+
+def springTests = ['spring3Test', 'spring4Test'].collect { name ->
+    tasks.register(name, Test) {
+        testClassesDirs = sourceSets[name].output.classesDirs
+        classpath = sourceSets[name].runtimeClasspath
+    }
+}
+
+tasks.named('check') { dependsOn generateBuilders, generateClients, springTests }

@@ -1,0 +1,8 @@
+plugins {
+    // Not 'kotlin-conventions': every user of the builders would get the library of Kotlin
+    id 'fr.jmini.gradle.java-conventions'
+    id 'fr.jmini.gradle.java-format-conventions'
+    id 'fr.jmini.gradle.published-conventions'
+}
+
+description = 'What the generated builders are made of: the selected operations, types and fields, and their hints'

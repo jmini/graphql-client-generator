@@ -1,0 +1,275 @@
+= Case study: GitLab, with the builders in a library
+:fold: tags
+
+With GraphQL Client Generator, you write GraphQL queries in Java with the _builders_: classes generated from the _schema_ of the server, the description of its types and fields. The _client_, the code which your program calls, is then generated from your queries.
+
+This page shows how to share the builders of a large server between several projects. To create a first project, read the xref:user-guide.adoc[user guide]: there, all of this is in one project. It is the right choice for a server which is used by one project. The https://docs.gitlab.com/api/graphql/[GraphQL API of GitLab] is another case:
+
+* The schema is large: it gives more than 3000 builders. No project wants them in its sources.
+* Many projects use the same server, each one with a few queries.
+
+So the work is split. The builders are a library, https://github.com/gitlab4j/gitlab4j-graphql-builders[`gitlab4j-graphql-builders`], and each project writes its own queries with it, and generates its own client.
+
+[plantuml,case-study,svg]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "gitlab4j-graphql-builders" {
+  rectangle "**Schema**\nof GitLab" <<generated>> as schema
+  rectangle "**Builders**" <<generated>> as builders
+  schema --> builders
+}
+rectangle "        project 1        " as project1 {
+  rectangle "**Queries**" <<manual>> as queries1
+  rectangle "**Client**" <<generated>> as client1
+  queries1 --> client1
+}
+rectangle "        project 2        " as project2 {
+  rectangle "**Queries**" <<manual>> as queries2
+  rectangle "**Client**" <<generated>> as client2
+  queries2 --> client2
+}
+builders --> project1 : library
+builders --> project2 : library
+....
+
+Green: generated or downloaded. Yellow: written by hand. In a box, an arrow goes from a file to what is generated from it.
+
+== The library: the schema and the builders
+
+The library contains the builders, and the schema as resource: the projects need it to generate their client. Its users only need one small dependency, `graphql-builder-api`, which comes with it.
+
+=== Generate in a test
+
+The user guide starts a program which writes the files. Here a **test** does it, `src/generateBuilders/java/org/gitlab4j/graphql/generator/GenerateBuildersTest.java`:
+
+[source,java]
+----
+package org.gitlab4j.graphql.generator;
+
+import fr.jmini.genovify.testing.GeneratedFiles;
+import fr.jmini.gql.schema.model.Schema;
+import fr.jmini.gqlcg.builder.BuilderGenerator;
+import fr.jmini.gqlcg.schema.Schemas;
+import java.io.IOException;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+
+class GenerateBuildersTest {
+
+    @Test
+    void builders() throws IOException {
+        Schema schema = Schemas.read(Path.of(
+                "src/main/resources/org/gitlab4j/graphql/gitlab-graphqlschema.json"));
+        BuilderGenerator generator = new BuilderGenerator(
+                schema, "org.gitlab4j.graphql.builder", "GitLabCg"); // <1>
+        GeneratedFiles.INSTANCE.assertFolderUpToDate(
+                Path.of("src/main/java"), "org/gitlab4j/graphql/builder", generator.generate());
+    }
+}
+----
+<1> The package of the builders, and the class to start a query with
+
+`GeneratedFiles`, from the library https://github.com/jmini/genovify[Genovify], compares the generated files with the ones of the project:
+
+* If they are the same, the test passes.
+* If not, it updates the files, deletes the ones which are not generated any more, and fails. Check the difference with git, and run the test again: it passes.
+
+Why this is useful for a library:
+
+* The build of each pull request checks that the committed files are the ones of the schema and of the generator. Nobody can forget to generate them, or edit them by hand.
+* A new version of the generator shows its effect in the difference, before a release.
+
+The test is in its own source set, `generateBuilders`, and not in `test`: a builder which does not compile must not block the generator which can correct it. The file `build.gradle`:
+
+[source,groovy]
+----
+plugins {
+    id 'java-library'
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceSets {
+    generateBuilders
+}
+
+dependencies {
+    api 'fr.jmini.graphql-client-generator:graphql-builder-api:1.0.0'
+
+    generateBuildersImplementation 'fr.jmini.graphql-client-generator:graphql-builder-generator:1.0.0'
+    generateBuildersImplementation 'fr.jmini.genovify:genovify-testing:1.0.0'
+    generateBuildersImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+    generateBuildersRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.13.4'
+}
+
+tasks.register('downloadSchema', JavaExec) { // <1>
+    classpath = sourceSets.generateBuilders.runtimeClasspath
+    mainClass = 'fr.jmini.gqlcg.schema.DownloadSchema'
+    args 'https://gitlab.com/api/graphql',
+            'src/main/resources/org/gitlab4j/graphql/gitlab-graphqlschema.json'
+}
+
+def generateBuilders = tasks.register('generateBuilders', Test) {
+    testClassesDirs = sourceSets.generateBuilders.output.classesDirs
+    classpath = sourceSets.generateBuilders.runtimeClasspath
+    useJUnitPlatform()
+    maxHeapSize = '1g'
+    doNotTrackState('It compares files which are not inputs') // <2>
+    mustRunAfter 'downloadSchema'
+}
+tasks.named('compileJava') { mustRunAfter generateBuilders }
+tasks.named('processResources') { mustRunAfter 'downloadSchema' }
+tasks.named('check') { dependsOn generateBuilders }
+----
+<1> Writes the schema of the server in the resources of the library
+<2> Gradle does not run a test again if its classes did not change. This one must always run: it reads the schema, and compares the committed files
+
+`gitlab4j-graphql-builders` publishes one artifact for each version of GitLab, with this version at the end of the artifact id: `gitlab4j-graphql-builders-19.5`. The build above does not set it, since it is only useful for a library which supports several versions of a server.
+
+The commands use the Gradle wrapper, as in the xref:user-guide.adoc#setup[user guide]. The first time, and for each new version of GitLab:
+
+[source,shell]
+----
+./gradlew downloadSchema
+./gradlew generateBuilders
+----
+
+The second command fails when it changed files, since it is a test. Run it again: it passes.
+
+The same idea works for the client of a project.
+
+[#corrections]
+=== Correct the schema
+
+A _scalar_ is a type of simple values. GitLab returns the id of a board with the scalar `ID`, but a mutation which takes a board expects a `BoardID`. With the schema as it is, each query would need a xref:queries.adoc#hints[hint], an option for the generated code.
+The library corrects it once, for all its users. The class of the test has the corrections:
+
+[source,java]
+----
+private static final Map<String, String> SCALAR_CORRECTIONS = Map.of(
+        "Board.id", "BoardID",
+        "BoardList.id", "ListID",
+        "Todo.id", "TodoID");
+----
+
+They are the next parameter of the generator:
+
+[source,java]
+----
+new BuilderGenerator(schema, "org.gitlab4j.graphql.builder", "GitLabCg", SCALAR_CORRECTIONS)
+----
+
+When a new version of the schema has the right type, the generator fails and asks to remove the correction.
+With `GenerateBuilders`, as in the user guide, the corrections are the last arguments: `Board.id=BoardID`.
+
+=== Experiments are not deprecated
+
+GitLab marks a new field as deprecated as long as it is an experiment, with the reason `Status: Experiment`. These are most of its deprecated fields, and the
+real deprecations are lost among them. The library uses the last parameter of `BuilderGenerator`, for the xref:outputs.adoc#deprecation[deprecations]:
+
+[source,java]
+----
+new BuilderGenerator(schema, "org.gitlab4j.graphql.builder", "GitLabCg", SCALAR_CORRECTIONS,
+        reason -> !reason.contains("Status: Experiment"))
+----
+
+A project can give the same function to `SmallRyeClientGenerator` for its client.
+
+== A project: the queries and the client
+
+The project has no builders and no schema. Both come from the library, only for the queries. Here they are in a source set of the project, instead of a second module as in the user guide. In `build.gradle`:
+
+[source,groovy]
+----
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceSets {
+    queries
+}
+
+dependencies {
+    queriesImplementation 'org.gitlab4j:gitlab4j-graphql-builders-19.5:1.0.0' // <1>
+    queriesImplementation 'fr.jmini.graphql-client-generator:graphql-client-generator:1.0.0'
+
+    implementation 'io.smallrye:smallrye-graphql-client-implementation-vertx:2.18.6' // <2>
+    implementation 'io.smallrye:smallrye-graphql-api:2.18.6'
+}
+
+tasks.register('generateClient', JavaExec) {
+    classpath = sourceSets.queries.runtimeClasspath
+    mainClass = 'example.GenerateClient'
+}
+compileJava {
+    mustRunAfter 'generateClient'
+    options.compilerArgs << '-parameters'
+}
+----
+<1> `19.5` is the version of GitLab, `1.0.0` the one of the library
+<2> The library which sends the queries, for the program
+
+The queries are written as in the user guide. Only the schema is read in another way, from the library. The file `src/queries/java/example/GenerateClient.java`:
+
+[source,java]
+----
+package example;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+import org.gitlab4j.graphql.builder.GitLabCg;
+
+import fr.jmini.gql.schema.model.Schema;
+import fr.jmini.gqlcg.client.SmallRyeClientGenerator;
+import fr.jmini.gqlcg.query.SelectedOperations;
+import fr.jmini.gqlcg.schema.Schemas;
+
+public class GenerateClient {
+
+    public static void main(String[] args) throws IOException {
+        Schema schema = Schemas.readResource(
+                GitLabCg.class, "/org/gitlab4j/graphql/gitlab-graphqlschema.json");
+
+        SelectedOperations queries = new GitLabCg()
+                .query(q -> q
+                        .project(p -> p
+                                .id()
+                                .name()))
+                .build();
+
+        new SmallRyeClientGenerator(schema,
+                "example.gitlab.api", "GitLabApi", "example.gitlab.model")
+                .generateTo(Path.of("src/main/java"), queries);
+    }
+}
+----
+
+[source,shell]
+----
+./gradlew generateClient
+----
+
+The generated client has two files, the interface `GitLabApi` and the class `Project`: nothing remains of the thousands of builders.
+
+== When GitLab changes
+
+. The library downloads the new schema, generates the builders, and is released with a new version.
+. A project updates the version of the library, and generates its client. If a field of its queries was removed, it does not compile.
+. The projects which do not need the new version change nothing.

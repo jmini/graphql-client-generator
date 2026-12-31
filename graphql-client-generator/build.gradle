@@ -1,0 +1,14 @@
+plugins {
+    id 'fr.jmini.gradle.java-format-conventions'
+    id 'fr.jmini.gradle.kotlin-conventions'
+    id 'fr.jmini.gradle.published-conventions'
+}
+
+description = 'Generates GraphQL clients for Quarkus (SmallRye) and Spring, from the queries written with the builders'
+
+dependencies {
+    api project(':graphql-builder-api')
+    api project(':graphql-schema-reader')
+    implementation libs.genovify.java
+    implementation libs.genovify.java.beans
+}

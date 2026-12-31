@@ -1,0 +1,78 @@
+= Build and release
+
+How to build GraphQL Client Generator itself, the generators of Java clients for a GraphQL server, and to release it. To use it in your project, read the xref:user-guide.adoc[user guide].
+
+Built with Gradle 9, with the wrapper `gradlew` of the repository. A Java 17 toolchain compiles and runs the tests: Gradle downloads this JDK if it is not installed.
+
+== Build
+
+Command to compile and run all the tests:
+
+----
+./gradlew build
+----
+
+The generated files are committed: the builders, which are the classes to write queries, and the clients. The tasks which write them are tests. When a file is not the same as the generated one, they update it and fail. Check the difference with git, and run them again: they pass.
+
+----
+./gradlew --continue generateBuilders
+./gradlew --continue generateClients
+----
+
+They also update the files of the projects in `examples`. `checkMavenExample`, a part of `build`, does their steps with Maven and compares the result.
+
+The build fails if the code is not formatted. Command to format it, with Spotless:
+
+----
+./gradlew spotlessApply
+----
+
+Command to deploy to your local maven repository:
+
+----
+./gradlew publishToMavenLocal
+----
+
+Command to build the documentation page:
+
+----
+./gradlew asciidoctor
+----
+
+The output of this command is an HTML page located at `<git repo root>/build/docs/html5/index.html`.
+
+== For project maintainers
+
+A release is published to Maven Central (Central Portal) with https://jreleaser.org/[JReleaser]:
+
+. `publish` writes the artifacts of the modules to `build/staging-deploy`. Nothing leaves the computer.
+. `jreleaserDeploy` checks the POMs, signs the artifacts, uploads them and waits until they are published. It does nothing for a `SNAPSHOT` version.
+
+JReleaser reads the credentials from environment variables, or from its configuration file in `~/.jreleaser/`:
+
+* `JRELEASER_MAVENCENTRAL_USERNAME`, `JRELEASER_MAVENCENTRAL_PASSWORD`: user token of the Central Portal
+* `JRELEASER_GPG_PUBLIC_KEY`, `JRELEASER_GPG_SECRET_KEY`, `JRELEASER_GPG_PASSPHRASE`
+
+Command to perform a release, from the `main` branch:
+
+----
+./gradlew release -Prelease.useAutomaticVersion=true
+----
+
+The GitHub release is not part of it. Command to create it, once the tag is pushed:
+
+----
+gh release create 1.0.0 --verify-tag --generate-notes
+----
+
+Command to try the deployment of a version, without uploading:
+
+----
+./gradlew -Pversion=1.0.0 clean publish jreleaserDeploy --dryrun
+----
+
+Command to upload the documentation page on GitHub pages:
+
+----
+./gradlew gitPublishPush
+----

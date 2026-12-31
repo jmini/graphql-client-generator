@@ -1,0 +1,15 @@
+plugins {
+    id 'fr.jmini.gradle.docs-conventions'
+    id 'buildlogic.examples-conventions'
+    id 'fr.jmini.gradle.release-conventions'
+}
+
+wrapper {
+    gradleVersion = '9.8.2'
+}
+
+asciidoctor {
+    // The examples are included from the modules
+    inputs.files(fileTree('.') { include 'fixture/src/**', 'graphql-*/src/**', 'examples/*/**', 'README.adoc'; exclude '**/build', '**/target', '**/.gradle' })
+    attributes 'site-title': 'GraphQL Client Generator', 'llms-full-pages': '!Project'
+}

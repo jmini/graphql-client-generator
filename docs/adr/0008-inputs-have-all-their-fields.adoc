@@ -1,0 +1,23 @@
+= 8. An input object has all its fields, unless some are selected
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+An _input object_ is an object which is sent as an argument. A _hint_ is written in a query, and says how the generated code should look.
+
+The result of a query is what was selected. For an input object there is no such text: the server accepts any subset of the fields.
+
+== Decision
+
+Without selection, the class has all the fields. With a selection, it has the selected ones, and always the required ones.
+
+A field with an object can be selected several times. The value has one of the selected classes, and the field has the type of their common interface, which is required.
+
+A field without value is not sent. With the hint `nullable()`, it is sent as `null`.
+
+== Consequences
+
+* The simple case needs nothing, a mutation has the class of its input.
+* For a field, either "not sent" or "sent as null" is possible, not both with the same class. Select the object twice to have a class for each.

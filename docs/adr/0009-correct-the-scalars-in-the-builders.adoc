@@ -1,0 +1,24 @@
+= 9. Correct the scalars of the schema in the builders
+
+*Status:* accepted +
+*Date:* 2026-12-28
+
+== Context
+
+A _scalar_ is a type of simple values. A server can have its own, such as `BoardID`. The _builders_ are the Java classes to write queries, generated from the schema by `BuilderGenerator`. A _hint_ is an option in such a query.
+
+Some schemas are not consistent: GitLab returns the id of a board as `ID`, but an argument needs a `BoardID`. The hint `scalar(..)` corrects it in one query,
+every query of every project has to repeat it.
+
+== Decision
+
+`BuilderGenerator` has a list of corrections, `Board.id` to `BoardID`. The generated builder gives the right scalar when the field is selected.
+A hint in a query still has the priority.
+
+The file of the schema stays as the server gave it.
+
+== Consequences
+
+* A library of builders is correct for all its users. The generator of the client needs neither the list nor another schema.
+* A correction which is wrong, or which the schema does not need any more, is an error when the builders are generated.
+* Only the scalars of the fields can be corrected, not the ones of the arguments and of the input objects.

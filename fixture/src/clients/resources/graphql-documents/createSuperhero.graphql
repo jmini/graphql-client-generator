@@ -1,0 +1,5 @@
+mutation createSuperhero($superhero: SuperheroInput) {
+    createSuperhero(superhero: $superhero) {
+        name
+    }
+}
