@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<meta name="description" content="Generate type-safe GraphQL clients for Java from queries written in Java. For Quarkus (SmallRye GraphQL), Spring, or a program without framework.">
+<meta name="author" content="Jeremie Bresson">
+<title>GraphQL Client Generator</title>
+<link rel="stylesheet" href="css/site.css">
+<script src="js/setup.js"></script><script defer src="js/site.js"></script>
+<link rel="describedby" href="llms.txt">
+</head>
+<body class="article toc2 toc-left"><div id="banner-container" class="container" role="banner">
+  <div id="banner" class="contained" role="banner">
+    <a id="site-title" href="index.html">GraphQL Client Generator</a>
+    <button id="toggle-nav" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+<nav id="site-nav" aria-label="Site"><ul>
+<li><a href="user-guide.html">User guide</a></li>
+<li><a href="why-builders.html">Why builders</a></li>
+<li><details><summary>Reference</summary>
+<ul>
+<li><a href="queries.html">Write queries</a></li>
+<li><a href="outputs.html">Choose the client</a></li>
+</ul></details></li>
+<li><a href="case-study-gitlab.html">Case study</a></li>
+<li><details><summary>Project</summary>
+<ul>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="adr/index.html">Decisions</a></li>
+<li><a href="build.html">Build and release</a></li>
+<li><a href="https://github.com/jmini/graphql-client-generator">GitHub</a></li>
+</ul></details></li>
+</ul></nav>
+    <div id="switch-theme">
+      <input type="checkbox" id="switch-theme-checkbox" />
+      <label for="switch-theme-checkbox">Dark Theme</label>
+    </div>
+  </div>
+</div>
+<div id="tocbar-container" class="container" role="navigation">
+  <div id="tocbar" class="contained" role="navigation">
+    <button id="toggle-toc"></button>
+  </div>
+</div>
+<div id="main-container" class="container">
+  <div id="main" class="contained">
+    <div id="doc" class="doc">
+<div id="header">
+<h1>GraphQL Client Generator</h1>
+<div class="details">
+<span id="author" class="author">Jeremie Bresson</span><br>
+<span id="revnumber">version 1.0.0,</span>
+<span id="revdate">2026-12-31</span>
+</div>
+<div id="toc" class="toc2">
+<div id="toctitle">Table of Contents</div>
+<span id="toc-page-title"><a href="#">GraphQL Client Generator</a></span><ul class="sectlevel1">
+<li><a href="#how-it-works">How it works</a></li>
+<li><a href="#when-not-to-use-it">When not to use it</a></li>
+<li><a href="#documentation">Documentation</a></li>
+<li><a href="#links">Links</a></li>
+<li><a href="#get-in-touch">Get in touch</a></li>
+<li><a href="#license">License</a></li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>Type-safe GraphQL clients for Java, generated from queries written in Java. For Quarkus, Spring, or a program without framework.</p>
+</div>
+<div class="paragraph">
+<p>A GraphQL query chooses its fields, so each query has its own response. In Java, you often either write the classes for it by hand, or generate one class for each type of
+the server, where most fields are <code>null</code> because the query did not ask for them.</p>
+</div>
+<div class="paragraph">
+<p>This project generates the <em>client</em> <strong>from your queries</strong>: a method for each query, and classes for its response. Write a query in Java, with the completion of the IDE. What the server does not have does not compile:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">new CountriesCg()
+        .query(q -&gt; q
+                .country(c -&gt; c
+                        .name()
+                        .languages(l -&gt; l.name())))
+        .build();</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Generate the client, and use it. Here <code>client</code> is the generated interface <code>CountriesClientApi</code>, and the query <code>country</code> is its method. The classes have the fields of the query, and no others:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">Country country = client.country("CH");
+country.getLanguages().get(0).getName();
+country.getCapital(); // does not compile: the query does not ask for it</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The <em>builders</em>, the classes such as <code>CountriesCg</code> to write the queries, are generated too, from the <em>schema</em> of the server: the description of its types and fields.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="how-it-works"><a class="anchor" href="#how-it-works"></a>How it works</h2>
+<div class="sectionbody">
+<div class="imageblock">
+<div class="content">
+<img src="overview.svg" alt="overview" width="255" height="593">
+</div>
+</div>
+<div class="paragraph">
+<p>Yellow: what you write. Green: what is downloaded or generated.</p>
+</div>
+<div class="paragraph">
+<p>All of this happens during the development, except the last arrow. Your program only needs the generated client, and a GraphQL library such as <a href="https://github.com/smallrye/smallrye-graphql">SmallRye GraphQL</a>, which is the one of Quarkus, or <a href="https://spring.io/projects/spring-graphql">Spring for GraphQL</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="when-not-to-use-it"><a class="anchor" href="#when-not-to-use-it"></a>When not to use it</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>It is useful if you call a GraphQL server from Java, and want the compiler to check your queries. Something else is better if:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>you have one short query which never changes: write its classes by hand;</p>
+</li>
+<li>
+<p>the program chooses the fields when it runs;</p>
+</li>
+<li>
+<p>your team shares its queries as GraphQL files, or you write an app for Android.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The page <a href="why-builders.html#when-to-choose-something-else">Why builders</a> names the other solutions.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="documentation"><a class="anchor" href="#documentation"></a>Documentation</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Start here:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="user-guide.html">User guide</a>: from a server to a program which uses it, step by step, with JBang, Maven or Gradle</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>To decide if it is for you:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="why-builders.html">Why builders</a>: the other ways to a Java client, the reasons for this one, and when something else is better</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Then, when you need it:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="queries.html">Write queries</a>: arguments, mutations, names of the classes</p>
+</li>
+<li>
+<p><a href="outputs.html">Choose the client</a>: for Quarkus (SmallRye) or Spring, with classes for the responses; a client which returns JSON; or only the text of the queries, in files</p>
+</li>
+<li>
+<p><a href="case-study-gitlab.html">Case study: GitLab</a>: a large API, with the builders in a library</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>To work on this project:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="architecture.html">Architecture</a>: the modules, and how a query becomes a client</p>
+</li>
+<li>
+<p><a href="adr/index.html">Architecture decision records</a>: why it is built this way</p>
+</li>
+<li>
+<p><a href="build.html">Build and release</a></p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="links"><a class="anchor" href="#links"></a>Links</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><a href="https://github.com/jmini/graphql-client-generator">GitHub project</a></p>
+</li>
+<li>
+<p><a href="https://github.com/jmini/graphql-client-generator/issues">Issue tracker</a></p>
+</li>
+</ul>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+Do you want to improve this page? Please <a href="https://github.com/jmini/graphql-client-generator/edit/master/docs/index.adoc">edit it on GitHub</a>.
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="get-in-touch"><a class="anchor" href="#get-in-touch"></a>Get in touch</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Use the <a href="https://github.com/jmini/graphql-client-generator/issues">GraphQL Client Generator issue tracker</a> on GitHub.</p>
+</div>
+<div class="paragraph">
+<p>You can also contact me on Twitter: <a href="https://twitter.com/j2r2b">@j2r2b</a></p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="license"><a class="anchor" href="#license"></a>License</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><a href="http://www.apache.org/licenses/LICENSE-2.0">Apache 2.0 License</a></p>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+Version 1.0.0<br>
+Last updated 2026-12-31 08:24:10 +0100
+</div>
+</div>
+</div>
+  </div>
+</div>
+</body>
+</html>

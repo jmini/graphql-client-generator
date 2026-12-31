@@ -1,0 +1,2056 @@
+// Page: index.html
+:gh-repo-name: graphql-client-generator
+:gh-repo-owner: jmini
+:github-readme: ../README.adoc
+:description: Generate type-safe GraphQL clients for Java from queries written in Java. For Quarkus (SmallRye GraphQL), Spring, or a program without framework.
+
+:gh-repo-owner: jmini
+:gh-repo-name: graphql-client-generator
+:project-name: GraphQL Client Generator
+:branch: main
+:twitter-handle: j2r2b
+:license: http://www.apache.org/licenses/LICENSE-2.0
+:license-name: Apache 2.0 License
+
+:git-repository: {gh-repo-owner}/{gh-repo-name}
+:homepage: https://{gh-repo-owner}.github.io/{gh-repo-name}/
+:issues: https://github.com/{git-repository}/issues
+
+:projectpage: https://github.com/{gh-repo-owner}/{gh-repo-name}
+
+= {project-name}
+Jeremie Bresson
+
+Type-safe GraphQL clients for Java, generated from queries written in Java. For Quarkus, Spring, or a program without framework.
+
+
+A GraphQL query chooses its fields, so each query has its own response. In Java, you often either write the classes for it by hand, or generate one class for each type of
+the server, where most fields are `null` because the query did not ask for them.
+
+This project generates the _client_ **from your queries**: a method for each query, and classes for its response. Write a query in Java, with the completion of the IDE. What the server does not have does not compile:
+
+[source,java]
+----
+new CountriesCg()
+        .query(q -> q
+                .country(c -> c
+                        .name()
+                        .languages(l -> l.name())))
+        .build();
+----
+
+Generate the client, and use it. Here `client` is the generated interface `CountriesClientApi`, and the query `country` is its method. The classes have the fields of the query, and no others:
+
+[source,java]
+----
+Country country = client.country("CH");
+country.getLanguages().get(0).getName();
+country.getCapital(); // does not compile: the query does not ask for it
+----
+
+The _builders_, the classes such as `CountriesCg` to write the queries, are generated too, from the _schema_ of the server: the description of its types and fields.
+
+== How it works
+
+[plantuml,overview,svg]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<server>> #E4E4E4
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "GraphQL server" <<server>> as server
+rectangle "**Schema**\nthe types and fields of the server" <<generated>> as schema
+rectangle "**Builders**\nJava classes to write queries" <<generated>> as builders
+rectangle "**Your queries**\nwritten in Java" <<manual>> as queries
+rectangle "**Client**\none method for each query,\nclasses with the selected fields" <<generated>> as client
+rectangle "**Your program**" <<manual>> as program
+
+server --> schema : download
+schema --> builders : generate
+builders --> queries : write
+queries --> client : generate
+client --> program : call
+....
+
+Yellow: what you write. Green: what is downloaded or generated.
+
+All of this happens during the development, except the last arrow. Your program only needs the generated client, and a GraphQL library such as https://github.com/smallrye/smallrye-graphql[SmallRye GraphQL], which is the one of Quarkus, or https://spring.io/projects/spring-graphql[Spring for GraphQL].
+
+== When not to use it
+
+It is useful if you call a GraphQL server from Java, and want the compiler to check your queries. Something else is better if:
+
+* you have one short query which never changes: write its classes by hand;
+* the program chooses the fields when it runs;
+* your team shares its queries as GraphQL files, or you write an app for Android.
+
+The page xref:why-builders.adoc#when-to-choose-something-else[Why builders] names the other solutions.
+
+== Documentation
+
+Start here:
+
+* xref:user-guide.adoc[User guide]: from a server to a program which uses it, step by step, with JBang, Maven or Gradle
+
+To decide if it is for you:
+
+* xref:why-builders.adoc[Why builders]: the other ways to a Java client, the reasons for this one, and when something else is better
+
+Then, when you need it:
+
+* xref:queries.adoc[Write queries]: arguments, mutations, names of the classes
+* xref:outputs.adoc[Choose the client]: for Quarkus (SmallRye) or Spring, with classes for the responses; a client which returns JSON; or only the text of the queries, in files
+* xref:case-study-gitlab.adoc[Case study: GitLab]: a large API, with the builders in a library
+
+To work on this project:
+
+* xref:architecture.adoc[Architecture]: the modules, and how a query becomes a client
+* xref:adr/index.adoc[Architecture decision records]: why it is built this way
+* xref:build.adoc[Build and release]
+
+== Links
+
+* link:{projectpage}[GitHub project]
+* link:{issues}[Issue tracker]
+
+TIP: Do you want to improve this page? Please git-link:self[edit it on GitHub, edit].
+
+== Get in touch
+
+Use the link:{issues}[{project-name} issue tracker] on GitHub.
+
+You can also contact me on Twitter: link:https://twitter.com/{twitter-handle}[@{twitter-handle}]
+
+== License
+
+link:{license}[{license-name}]
+
+// Page: user-guide.html
+:gh-repo-name: graphql-client-generator
+:gh-repo-owner: jmini
+= User guide
+:example: ../examples/countries
+:codegen: {example}/codegen/src/main/java
+:app: {example}/app/src/main/java
+:generator-version: 1.0.0
+:tabs-sync-option:
+:fold: tags
+
+GraphQL Client Generator generates the Java _client_ of a GraphQL server from your queries: a method for each query, and classes for the responses, which have the fields of the query and no others.
+You write the queries in Java, with the _builders_: classes which are generated from the _schema_ of the server, the description of its types and fields.
+
+This guide creates a first project, from an empty folder: a small program which reads data from a public GraphQL server. At the end, you know what to run when a query or the server changes.
+
+If you do not know GraphQL, read https://graphql.org/learn/queries/[Queries] first: it is enough for this guide. To compare with the other solutions, read xref:why-builders.adoc[Why builders].
+
+== What you will do
+
+// The way from the schema to the program, included by several pages.
+// A page highlights its subject with the attribute here-builders, here-queries or here-client.
+:highlight: #line:C0392B;line.bold
+:legend-page:
+:mark-builders:
+:mark-queries:
+:mark-client:
+
+[plantuml,overview-{docname},svg,subs="attributes+"]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "**Schema**\nof the server" <<generated>> as schema
+rectangle "**Builders**\nJava classes\nto write queries" <<generated>> as builders {mark-builders}
+rectangle "**Queries**\nwritten in Java" <<manual>> as queries {mark-queries}
+rectangle "**Client**\na method for each query,\nclasses for the responses" <<generated>> as client {mark-client}
+rectangle "**Your program**" <<manual>> as program
+
+schema -right-> builders
+builders -right-> queries
+queries -right-> client
+client -right-> program
+....
+
+Yellow: what you write. Green: what is downloaded or generated. {legend-page}
+
+[cols="2,4,3,3"]
+|===
+|Step |What happens |Result |When to do it again
+
+|<<schema,Get the schema>> |Download the description of the server: the list of its types and fields |A JSON file |The server changed
+|<<builders,Generate the builders>> |The Java classes to write queries are generated from the schema |Java classes |The schema changed
+|<<queries,Write the queries>> |Choose the fields that you need, with the builders |**Your code** |You need other data
+|<<client,Generate the client>> |The client is generated from your queries |Java classes, used by your program |A query or the schema changed
+|===
+
+You only write the queries. The three other steps are small Java programs. Start them with the tool that you prefer: this guide has the commands for JBang, Maven and Gradle.
+
+== The example: a program with the countries of the world
+
+In this guide you create `countries`, a small Java program which calls a public GraphQL server.
+
+=== The server
+
+https://github.com/trevorblades/countries[Countries] is a public server with the countries of the world, their continents and their languages. It needs no account.
+Open https://countries.trevorblades.com/ in a browser to try a query.
+
+=== The files of the example
+
+The folder `countries` has two parts, because your program does not need the builders and the generators:
+
+----
+countries
+├── codegen                                 used during the development
+│   ├── countries-graphqlschema.json        the schema, downloaded
+│   └── src/main/java
+│       ├── countries/builder               the builders, generated
+│       └── example
+│           ├── CountriesQueries.java       your queries
+│           └── GenerateClient.java         starts the generator of the client
+└── app                                     your program
+    └── src/main/java
+        ├── countries/api                   the client, generated: its interface
+        ├── countries/model                 the client, generated: the classes of the responses
+        └── example/Main.java
+----
+
+The complete example is in the folder https://github.com/{gh-repo-owner}/{gh-repo-name}/tree/main/examples/countries[`examples/countries`] of the repository. The Java files are the same for the three tools.
+
+[#setup]
+=== Set up the tool
+
+You need Java 17 or later, and one of these tools. Create an empty folder `countries`, and run all the commands of this guide from it.
+
+[tabs]
+======
+JBang::
++
+--
+Install https://www.jbang.dev[JBang]. There is no file to write yet: it downloads what a command needs.
+--
+
+Maven::
++
+--
+Install https://maven.apache.org/install.html[Maven], then create these files.
+
+The file `pom.xml`:
+
+[source,xml]
+----
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>example</groupId>
+    <artifactId>countries</artifactId>
+    <version>1.0</version>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>codegen</module>
+        <module>app</module>
+    </modules>
+
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.14.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                    <version>3.8.0</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>
+----
+
+The file `codegen/pom.xml`. Its dependencies are the generators, and each `execution` is one step:
+
+[source,xml]
+----
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>example</groupId>
+        <artifactId>countries</artifactId>
+        <version>1.0</version>
+    </parent>
+    <artifactId>codegen</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>fr.jmini.graphql-client-generator</groupId>
+            <artifactId>graphql-builder-generator</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>fr.jmini.graphql-client-generator</groupId>
+            <artifactId>graphql-client-generator</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>download-schema</id>
+                        <configuration>
+                            <mainClass>fr.jmini.gqlcg.schema.DownloadSchema</mainClass>
+                            <arguments>
+                                <argument>https://countries.trevorblades.com/</argument>
+                                <argument>codegen/countries-graphqlschema.json</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>generate-builders</id>
+                        <configuration>
+                            <mainClass>fr.jmini.gqlcg.builder.GenerateBuilders</mainClass>
+                            <arguments>
+                                <argument>codegen/countries-graphqlschema.json</argument>
+                                <argument>codegen/src/main/java</argument>
+                                <argument>countries.builder</argument>
+                                <argument>CountriesCg</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>generate-client</id>
+                        <configuration>
+                            <mainClass>example.GenerateClient</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+----
+
+The file `app/pom.xml`. It has the client of SmallRye, and nothing from GraphQL Client Generator:
+
+[source,xml]
+----
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>example</groupId>
+        <artifactId>countries</artifactId>
+        <version>1.0</version>
+    </parent>
+    <artifactId>app</artifactId>
+
+    <properties>
+        <!-- The variables of the queries have the names of the parameters: $code, not $arg0 -->
+        <maven.compiler.parameters>true</maven.compiler.parameters>
+        <smallrye.version>2.18.6</smallrye.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.smallrye</groupId>
+            <artifactId>smallrye-graphql-client-implementation-vertx</artifactId>
+            <version>${smallrye.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.smallrye</groupId>
+            <artifactId>smallrye-graphql-api</artifactId>
+            <version>${smallrye.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>run</id>
+                        <configuration>
+                            <mainClass>example.Main</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+----
+--
+
+Gradle::
++
+--
+Install https://docs.gradle.org/current/userguide/installation.html[Gradle], in a version which https://docs.gradle.org/current/userguide/compatibility.html[supports your version of Java]. Then create these files.
+
+The file `settings.gradle`:
+
+[source,groovy]
+----
+rootProject.name = 'countries'
+
+include('codegen')
+include('app')
+----
+
+The file `codegen/build.gradle`. Its dependencies are the generators, and each `JavaExec` task is one step:
+
+[source,groovy]
+----
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'fr.jmini.graphql-client-generator:graphql-builder-generator:1.0.0'
+    implementation 'fr.jmini.graphql-client-generator:graphql-client-generator:1.0.0'
+}
+
+tasks.register('downloadSchema', JavaExec) {
+    workingDir = rootDir
+    classpath = configurations.runtimeClasspath
+    mainClass = 'fr.jmini.gqlcg.schema.DownloadSchema'
+    args 'https://countries.trevorblades.com/', 'codegen/countries-graphqlschema.json'
+}
+
+tasks.register('generateBuilders', JavaExec) {
+    mustRunAfter 'downloadSchema'
+    workingDir = rootDir
+    classpath = configurations.runtimeClasspath
+    mainClass = 'fr.jmini.gqlcg.builder.GenerateBuilders'
+    args 'codegen/countries-graphqlschema.json', 'codegen/src/main/java', 'countries.builder', 'CountriesCg'
+}
+
+tasks.register('generateClient', JavaExec) {
+    workingDir = rootDir
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'example.GenerateClient'
+}
+
+compileJava {
+    mustRunAfter 'generateBuilders'
+}
+----
+
+The file `app/build.gradle`. It has the client of SmallRye, and nothing from GraphQL Client Generator:
+
+[source,groovy]
+----
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+def smallryeVersion = '2.18.6'
+
+dependencies {
+    implementation "io.smallrye:smallrye-graphql-client-implementation-vertx:$smallryeVersion"
+    implementation "io.smallrye:smallrye-graphql-api:$smallryeVersion"
+}
+
+compileJava {
+    // The variables of the queries have the names of the parameters: $code, not $arg0
+    options.compilerArgs << '-parameters'
+}
+
+tasks.register('run', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'example.Main'
+}
+----
+
+The commands of this guide use the Gradle wrapper, `gradlew`. This command creates it:
+
+[source,shell]
+----
+gradle wrapper
+----
+--
+======
+
+[#schema]
+== Get the schema
+
+A GraphQL server can describe itself: this is the _introspection_. `DownloadSchema` asks for it, and writes the answer in a file:
+
+[tabs]
+======
+JBang::
++
+[source,shell,subs="attributes"]
+----
+jbang --main fr.jmini.gqlcg.schema.DownloadSchema \
+    fr.jmini.graphql-client-generator:graphql-schema-reader:{generator-version} \
+    https://countries.trevorblades.com/ codegen/countries-graphqlschema.json
+----
+
+Maven::
++
+[source,shell]
+----
+mvn -pl codegen exec:java@download-schema
+----
+
+Gradle::
++
+[source,shell]
+----
+./gradlew :codegen:downloadSchema
+----
+======
+
+You now have the file `countries-graphqlschema.json`. Commit it: the next steps do not need the server, and its history shows what changed on the server.
+
+TIP: If your server needs a login, set the environment variable `GRAPHQL_AUTHORIZATION`. Its value is sent as header `Authorization`, for example `Bearer <token>`.
+
+[#builders]
+== Generate the builders
+
+`GenerateBuilders` needs the schema, the source folder, a package, and the name of the class to start a query with:
+
+[tabs]
+======
+JBang::
++
+[source,shell,subs="attributes"]
+----
+jbang --main fr.jmini.gqlcg.builder.GenerateBuilders \
+    fr.jmini.graphql-client-generator:graphql-builder-generator:{generator-version} \
+    codegen/countries-graphqlschema.json codegen/src/main/java \
+    countries.builder CountriesCg
+----
+
+Maven::
++
+[source,shell]
+----
+mvn -pl codegen exec:java@generate-builders
+----
+
+Gradle::
++
+[source,shell]
+----
+./gradlew :codegen:generateBuilders
+----
+======
+
+There is now a class for each type of the server in `countries.builder`, such as `CountryCgBuilder` and `LanguageCgBuilder`, with a method for each field.
+You do not need to read them: the completion of the IDE shows what is inside.
+
+[#queries]
+== Write the queries
+
+Create `codegen/src/main/java/example/CountriesQueries.java`:
+
+[source,java]
+----
+package example;
+
+import countries.builder.CountriesCg;
+import fr.jmini.gqlcg.query.SelectedOperations;
+
+public class CountriesQueries {
+
+    public static SelectedOperations select() {
+        return new CountriesCg()
+                .query(q -> q
+                        .continents(c -> c
+                                .code()
+                                .name())
+                        .country(c -> c
+                                .name()
+                                .capital()
+                                .continent(t -> t
+                                        .code()
+                                        .name())
+                                .languages(l -> l
+                                        .name())))
+                .build();
+    }
+}
+----
+
+Read it as the GraphQL query it describes:
+
+* `continents` and `country` are two queries of the server. Each one becomes a method of the client.
+* A _simple field_, which has a value such as a text, is a method without parameter: `.name()`. A field which contains others has a block: `+.languages(l -> l.name())+`.
+* `country` has a required argument, `code`. You do not write it: it becomes a parameter of the method.
+
+Optional arguments, mutations, unions, names of the classes: see xref:queries.adoc[Write queries].
+
+[#client]
+== Generate the client
+
+A short program gives the schema and the queries to the generator. Create `codegen/src/main/java/example/GenerateClient.java`:
+
+[source,java]
+----
+package example;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+import fr.jmini.gql.schema.model.Schema;
+import fr.jmini.gqlcg.client.SmallRyeClientGenerator;
+import fr.jmini.gqlcg.schema.Schemas;
+
+public class GenerateClient {
+
+    public static void main(String[] args) throws IOException {
+        Schema schema = Schemas.read(Path.of("codegen/countries-graphqlschema.json"));
+
+        SmallRyeClientGenerator generator = new SmallRyeClientGenerator(schema,
+                "countries.api", "CountriesClientApi", // the interface of the client
+                "countries.model"); // the package of the other classes
+
+        System.out.println(generator.generateTo(Path.of("app/src/main/java"), CountriesQueries.select()));
+    }
+}
+----
+
+Run it:
+
+[tabs]
+======
+JBang::
++
+--
+Add these lines at the start of `GenerateClient.java`:
+
+[source,java]
+----
+///usr/bin/env jbang "$0" "$@" ; exit $?
+//JAVA 17+
+//DEPS fr.jmini.graphql-client-generator:graphql-client-generator:1.0.0
+//SOURCES CountriesQueries.java
+//SOURCES ../countries/builder/?*.java
+----
+
+[source,shell]
+----
+jbang codegen/src/main/java/example/GenerateClient.java
+----
+--
+
+Maven::
++
+[source,shell]
+----
+mvn -pl codegen compile exec:java@generate-client
+----
+
+Gradle::
++
+[source,shell]
+----
+./gradlew :codegen:generateClient
+----
+======
+
+It prints what changed, for example `4 files generated, 4 written, 0 deleted`.
+
+WARNING: The packages `countries.api` and `countries.model` are only for generated code. The generator deletes their other Java files, which come from a previous run.
+
+The result is an interface, with one method for each query:
+
+[source,java]
+----
+package countries.api;
+
+import java.util.List;
+
+import org.eclipse.microprofile.graphql.Id;
+import org.eclipse.microprofile.graphql.Name;
+import org.eclipse.microprofile.graphql.NonNull;
+import org.eclipse.microprofile.graphql.Query;
+
+import countries.model.Continent;
+import countries.model.Country;
+import io.smallrye.graphql.client.typesafe.api.GraphQLClientApi;
+
+@GraphQLClientApi
+public interface CountriesClientApi {
+
+    @Query("continents")
+    List<Continent> continents();
+
+    @Query("country")
+    Country country(@Name("code") @NonNull @Id String code);
+}
+----
+
+And a class for each type that you selected: `Continent`, `Country` and `Language`. `Continent` has a code and a name, since the queries ask for them.
+It has no `getCountries()`, although the server has this field: no query selects it.
+
+== Use the client
+
+SmallRye implements the interface. Create `app/src/main/java/example/Main.java`:
+
+[source,java]
+----
+package example;
+
+import countries.api.CountriesClientApi;
+import countries.model.Continent;
+import countries.model.Country;
+import countries.model.Language;
+import io.smallrye.graphql.client.typesafe.api.TypesafeGraphQLClientBuilder;
+
+public class Main {
+
+    public static void main(String[] args) {
+        CountriesClientApi client = TypesafeGraphQLClientBuilder.newBuilder()
+                .endpoint("https://countries.trevorblades.com/")
+                .build(CountriesClientApi.class);
+
+        for (Continent continent : client.continents()) {
+            System.out.println(continent.getCode() + " " + continent.getName());
+        }
+
+        Country country = client.country("CH");
+        System.out.println(country.getCapital() + " is the capital of " + country.getName() + ", in " + country.getContinent()
+                .getName());
+        for (Language language : country.getLanguages()) {
+            System.out.println("- " + language.getName());
+        }
+        System.exit(0);
+    }
+}
+----
+
+[tabs]
+======
+JBang::
++
+--
+Add these lines at the start of `Main.java`:
+
+[source,java]
+----
+///usr/bin/env jbang "$0" "$@" ; exit $?
+//JAVA 17+
+//COMPILE_OPTIONS -parameters
+//DEPS io.smallrye:smallrye-graphql-client-implementation-vertx:2.18.6
+//DEPS io.smallrye:smallrye-graphql-api:2.18.6
+//SOURCES ../countries/api/?*.java
+//SOURCES ../countries/model/?*.java
+----
+
+[source,shell]
+----
+jbang app/src/main/java/example/Main.java
+----
+--
+
+Maven::
++
+[source,shell]
+----
+mvn -pl app compile exec:java@run
+----
+
+Gradle::
++
+[source,shell]
+----
+./gradlew :app:run
+----
+======
+
+----
+AF Africa
+AN Antarctica
+AS Asia
+EU Europe
+NA North America
+OC Oceania
+SA South America
+Bern is the capital of Switzerland, in Europe
+- German
+- French
+- Italian
+----
+
+The generated files are normal sources: commit them, as the rest of your code.
+
+== When something changes
+
+[cols="2,3"]
+|===
+|Change |What to do
+
+|You need another field, or another query |Change `CountriesQueries`, then <<client,generate the client>>
+|The server has a new version |<<schema,Get the schema>>, <<builders,generate the builders>> and <<client,generate the client>>
+|===
+
+If the server removed a field that you use, `CountriesQueries` does not compile with the new builders: the error is in your query, at the line of this field.
+
+The generator of the client deletes the classes which are not needed any more. The one of the builders only prints their names, `Not generated any more, to delete: ..`: delete these files.
+
+== Next
+
+* xref:queries.adoc[Write queries]: all that a query can have
+* xref:outputs.adoc[Choose the client]: the options of this client, and the other ones
+** With xref:outputs.adoc#type-safe-client[Quarkus]: the same client, which Quarkus injects
+** With xref:outputs.adoc#spring[Spring]: only the generator of the client is different
+* xref:case-study-gitlab.adoc[Case study: GitLab]: a large API, with the builders in a library shared by several projects
+
+// Page: why-builders.html
+= Why builders
+:queries: ../fixture/src/queries/java/example/GuideQueries.java
+:library: ../fixture/src/queries/java/example/GuideLibraryQueries.java
+:test: ../fixture/src/test/java/example/GuideClientTest.java
+
+To call a GraphQL server from Java, you need classes for the responses. This page compares the ways to have them, says why GraphQL Client Generator uses _builders_, and when something else is better.
+
+A builder is a Java class for a type of the server, with a method for each of its fields. You write your queries with the builders. This one asks for the name of a country and the names of its languages:
+
+[source,java]
+----
+new CountriesCg()
+        .query(q -> q
+                .country(c -> c
+                        .name()
+                        .languages(l -> l.name())))
+        .build();
+----
+
+The builders are generated from the schema of the server, and the client is generated from the queries:
+
+:here-builders:
+// The way from the schema to the program, included by several pages.
+// A page highlights its subject with the attribute here-builders, here-queries or here-client.
+:highlight: #line:C0392B;line.bold
+:legend-page:
+:legend-page: Red border: the subject of this page.
+:mark-builders: {highlight}
+:mark-queries:
+:mark-client:
+
+[plantuml,overview-{docname},svg,subs="attributes+"]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "**Schema**\nof the server" <<generated>> as schema
+rectangle "**Builders**\nJava classes\nto write queries" <<generated>> as builders {mark-builders}
+rectangle "**Queries**\nwritten in Java" <<manual>> as queries {mark-queries}
+rectangle "**Client**\na method for each query,\nclasses for the responses" <<generated>> as client {mark-client}
+rectangle "**Your program**" <<manual>> as program
+
+schema -right-> builders
+builders -right-> queries
+queries -right-> client
+client -right-> program
+....
+
+Yellow: what you write. Green: what is downloaded or generated. {legend-page}
+
+To see it in a complete project, read the xref:user-guide.adoc[user guide].
+
+== Four ways to a Java client
+
+[cols="3,3,3,3"]
+|===
+|Start from |You write |You get |Example
+
+|Nothing
+|The queries and the classes
+|What you wrote. A mistake is found when the program runs
+|https://quarkus.io/guides/smallrye-graphql-client[SmallRye GraphQL client] (Quarkus), alone
+
+|The schema
+|The query, at each call
+|One class for each type of the server. A field which is not in the query is `null`
+|https://netflix.github.io/dgs/generating-code-from-schema/[DGS Codegen]
+
+|The queries, as text
+|Files with GraphQL
+|Classes with the fields of each query
+|https://www.apollographql.com/docs/kotlin[Apollo Kotlin]
+
+|*The queries, in Java*
+|Java, with the builders
+|Classes with the fields of each query, and a method for each query
+|GraphQL Client Generator
+|===
+
+The last two start from the query. This is the important choice: only the query knows which fields the response has. With one class for each type, a `null` has two meanings, "the server has no value"
+and "the query did not ask", and the code which reads it can not see the difference.
+
+The rest of this page is about the last choice: why Java, and not text?
+
+== What the builders bring
+
+=== A place for what GraphQL can not say
+
+A query says which data you want. It does not say how the Java code should look: the name of a class, the Javadoc of a method, the interface which two classes share, the real type of a scalar.
+This is the main reason for the builders. In Java, you say it with a _hint_, next to the field it is about. Here, for a server which has a library with books, the hints give a name and a Javadoc to the method, and a name and an interface to the class:
+
+[source,java,indent=0]
+----
+                        .library(l -> l.name()
+                                .$_hints(h -> h
+                                        .alias("findName")
+                                        .description("Finds only the name of the library.")
+                                        .className("LibraryName")
+                                        .interfaceName("HasName")))
+----
+
+A text needs a second language for it: directives, comments, or a configuration file which refers to the query from outside. SmallRye has an experimental generator which starts from a text, and its
+https://github.com/smallrye/smallrye-graphql/tree/main/client/generator[documentation] names this limit: the nested types need explicit names, and the syntax of GraphQL has no place for them.
+
+So you design the client, not only its queries. The next examples use a server with superheroes and their cities. These two queries select different fields, so they give two classes. Both classes are a `City`:
+
+[source,java,indent=0]
+----
+                        .city(c -> c.name()
+                                .$_hints(h -> h.className("SimpleCity")
+                                        .interfaceName("City")))
+                        .allCities(c -> c.name()
+                                .superheroes(s -> s.name())
+                                .$_hints(h -> h.className("CityWithResidents")
+                                        .interfaceName("City")))
+----
+
+The interface `City` is generated, with the fields that both have. So a method can accept both classes:
+
+[source,java,indent=0]
+----
+    void print(City city) {
+        System.out.println(city.getName());
+    }
+----
+
+And a list can contain both. Each object keeps its own data, here the superheroes of a `CityWithResidents`:
+
+[source,java,indent=0]
+----
+        List<CityWithResidents> all = client.allCities();
+        SimpleCity one = client.city(1);
+
+        List<City> cities = new ArrayList<>(all);
+        cities.add(one);
+        cities.forEach(this::print);
+----
+
+GraphQL has fragments to share fields between queries, but no words to say that two results are both a city.
+
+See xref:queries.adoc#hints[all the hints].
+
+=== The compiler knows the schema
+
+When the server changes, generate the builders again from its new schema. The compiler, and not a user, finds what is broken:
+
+[cols="4,5"]
+|===
+|Change of the server |What happens
+
+|A field or an argument of a query is removed or renamed
+|The query does not compile
+
+|A field gets a content, or loses it
+|The query does not compile
+
+|The type of a field changes, for example from `Int` to `String`
+|The query compiles. The generated getter has another type, and the program which uses it does not compile
+
+|A new argument is required
+|The generated method has one more parameter, and the program which calls it does not compile
+
+|A field is deprecated
+|The method of the builder is `@Deprecated`: the IDE and the compiler show it, before the field is removed
+
+|A field can now be `null`
+|*Nothing*. The generated code does not contain this information for a response
+|===
+
+The generated client is Java code in your repository: the diff shows the effect of a new schema.
+
+=== The help of the IDE, without a plugin
+
+* The completion proposes the fields of the type, with the description of the schema as Javadoc, as an editor such as GraphiQL does in the browser.
+* "Find usages" on a method of a builder gives all the queries which use a field of the server.
+* It works in each Java IDE, and in a script run with JBang.
+
+=== Queries are values
+
+A selection is an object: put it in a constant and use it several times, or create it in a method. GraphQL has fragments to share fields, but a method can have parameters. `BookCgBuilder` is the builder for the type `Book` of the server with the library:
+
+[source,java,indent=0]
+----
+    private static BookCgBuilder book(boolean withAuthor) {
+        BookCgBuilder book = new BookCgBuilder().id()
+                .title();
+        return withAuthor ? book.author(a -> a.name()) : book;
+    }
+----
+
+The same goes for the hints: one method can apply the conventions of your project to the results of all the mutations.
+
+=== One query, several clients
+
+The query does not depend on the library which sends it. The same Java code gives a client for Quarkus, a client for Spring, or the documents for another library: see xref:outputs.adoc[Choose the client].
+
+=== Only for the development
+
+The builders and the queries are not in your program. It contains the generated classes, which are simple and can be read and debugged, and nothing builds a query when it runs.
+
+== Objections
+
+"With text, the tools check the query against the schema too."::
+True. Apollo https://www.apollographql.com/docs/kotlin[validates the operations] when it generates the code, and there are plugins for the completion in the IDE. If you start from text with such a tool, a removed field is found too.
+The builders do it with the compiler only, but this alone is not a reason to choose them. The hints and the reuse are.
+
+"Everybody knows GraphQL, nobody knows your builders."::
+True as well. The query has the same shape, with the names of the server, but you can not paste it from GraphiQL: you have to translate it. In the other direction, xref:outputs.adoc#documents[`DocumentGenerator`] writes the text of your queries and their variables, to try them in such an editor.
+
+"There are two generators to run."::
+Yes, one for the builders and one for the client, and this is the price. The builders change only with the schema, and for a public API they can be a library that others use: see xref:case-study-gitlab.adoc[the case study].
+
+"A big API gives thousands of classes."::
+Yes: more than 3000 for GitLab. They are compiled once, in their own module or library, and are not in your program.
+
+== When to choose something else
+
+* *One short query which never changes*: write its classes by hand.
+* *The program chooses the fields when it runs*: use the https://smallrye.io/smallrye-graphql/[dynamic client of SmallRye], which sends any text and returns JSON, or a tool with builders in the program such as DGS Codegen.
+* *Your team writes and shares the queries as GraphQL files*, for example with a web application: use a generator which starts from these files.
+* *An app for Android, or for several platforms with Kotlin*: use Apollo Kotlin. It is a generator and also the library which sends the queries, with a cache for the app.
+GraphQL Client Generator has no library of its own: it generates code for the one that you already use, and today this code is Java.
+
+// Page: queries.html
+= Write queries
+:queries: ../fixture/src/queries/java/example/GuideQueries.java
+:library: ../fixture/src/queries/java/example/GuideLibraryQueries.java
+:clients: ../fixture/src/clients/java/guide
+:test: ../fixture/src/test/java/example/GuideClientTest.java
+
+You write your GraphQL queries in Java, with the _builders_: classes generated from the _schema_ of the server, the description of its types, with a method for each field. The _client_ is then generated from your queries: a method for each query, and classes for the responses.
+This page is the reference of what you can write, and of its effect on the client. To create a first project, read the xref:user-guide.adoc[user guide].
+
+:here-queries:
+// The way from the schema to the program, included by several pages.
+// A page highlights its subject with the attribute here-builders, here-queries or here-client.
+:highlight: #line:C0392B;line.bold
+:legend-page:
+:legend-page: Red border: the subject of this page.
+:mark-builders:
+:mark-queries: {highlight}
+:mark-client:
+
+[plantuml,overview-{docname},svg,subs="attributes+"]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "**Schema**\nof the server" <<generated>> as schema
+rectangle "**Builders**\nJava classes\nto write queries" <<generated>> as builders {mark-builders}
+rectangle "**Queries**\nwritten in Java" <<manual>> as queries {mark-queries}
+rectangle "**Client**\na method for each query,\nclasses for the responses" <<generated>> as client {mark-client}
+rectangle "**Your program**" <<manual>> as program
+
+schema -right-> builders
+builders -right-> queries
+queries -right-> client
+client -right-> program
+....
+
+Yellow: what you write. Green: what is downloaded or generated. {legend-page}
+
+For example, this query asks for the name of each city:
+
+[source,java]
+----
+SelectedOperations queries = new SuperheroesCg() // <1>
+        .query(q -> q
+                .allCities(c -> c
+                        .name()))
+        .build(); // <2>
+----
+<1> The builder to start with. Its name was chosen when the builders were generated
+<2> The description of all your queries, for the xref:outputs.adoc[generator of the client]
+
+In GraphQL, it is `{ allCities { name } }`. The client has a method `List<City> allCities()`, and a class `City` with a `getName()`.
+
+The words of this page:
+
+* The _selection_ of a type is the list of its fields that you choose, here `name` for a city.
+* An _operation_ is a query or a mutation: one request to the server, and one method of the client.
+* A _hint_ says what a query can not say, such as the name of a Java class. It is given with `$_hints(..)`.
+
+The examples use two servers:
+
+* https://github.com/jmini/quarkus-graphql-superheroes[Superheroes and their cities]. The ability of a hero is an `Attribute` or a `Superpower`: in GraphQL, this is a _union_.
+* A library. Its field `books` returns a page of books, which are in the field `nodes`.
+
+A name which starts with `+$_+` is for the generator. All the others are the ones of the server. Only a name which Java does not allow for a method gets an underscore at the end: `+class_()+`, `+toString_()+`.
+
+== Fields
+
+* A _simple field_ has a value: a _scalar_, such as a text, a number or a date, or a constant of an enum. It is a method without parameter: `.name()`.
+* A field with a content has a block: `+.city(c -> c.name())+`.
+* `$_addAllFields()` selects the simple fields of a type, except the deprecated ones and the ones with a required argument. The fields with a content need their own selection, since types can contain each other without end.
+* For an interface or a union, `$_onAttribute(..)` selects the fields of one of the types, as `\... on Attribute` does in GraphQL.
+
+== Queries and mutations
+
+`+.query(q -> ..)+` and `+.mutation(m -> ..)+` start the two kinds of operations. Each field selected there is one operation, sent alone, and one method of the client.
+
+To have the same one twice, with different fields, give an alias with a hint. It is the name of the method, here `superheroesWithPowers()`:
+
+[source,java,indent=0]
+----
+                        // The same query with less fields is another method
+                        .allSuperheroes(s -> s
+                                .name()
+                                .abilities(a -> a
+                                        .$_onSuperpower(t -> t.name())
+                                        .$_hints(h -> h.alias("powers")
+                                                .className("Power")))
+                                .$_hints(h -> h.alias("superheroesWithPowers"))))
+----
+
+== Names of the classes
+
+A class contains the selected fields. Two selections of a type with the same fields give one class.
+With different fields the classes are numbered, in the order of the queries: `City`, `City2`.
+
+A number can change when you add a query. Give a name to the classes that your code uses, with the hint `+$_hints(h -> h.className("SimpleCity"))+`.
+
+== Use a selection several times
+
+A builder is also a value: put a selection in a variable, and use it in several queries. Here `city` is a part of `hero`, and both can be given to an operation, as `.city(city)` or `.superhero(hero)`:
+
+[source,java,indent=0]
+----
+        // A selection can be used several times: here it gives one class
+        CityCgBuilder city = new CityCgBuilder()
+                .$_addAllFields()
+                .$_hints(h -> h.className("SimpleCity")
+                        .interfaceName("City"));
+        SuperheroCgBuilder hero = new SuperheroCgBuilder()
+                .$_addAllFields()
+                .city(city)
+                .abilities(a -> a
+                        .$_onAttribute(t -> t.name()
+                                .rating())
+                        .$_onSuperpower(t -> t.name()));
+----
+
+The hint `interfaceName` is explained in <<shared-interfaces,Shared interfaces>>.
+
+== Arguments
+
+The required arguments are always parameters of the method. Select the optional ones that you need in a second block, here `first`, the number of books:
+
+[source,java,indent=0]
+----
+                                .books(b -> b.nodes(n -> n.title()), f -> f.first())
+----
+
+`$_addAllArgs()` selects all of them.
+
+The name of a parameter is the name of the argument. For an argument of a field below the operation, it starts with the name of this field, or with its alias: `booksFirst`. To choose it, here for the query `city` with the selection `city`:
+
+[source,java,indent=0]
+----
+                        .city(city, f -> f.cityId(a -> a.$_hints(h -> h.parameterName("id"))))
+----
+
+== Input objects
+
+An _input object_ is an object which is sent as an argument. All its fields are in the generated class. To have only some of them, select them. The required ones are always added, here the `id` of the book:
+
+[source,java,indent=0]
+----
+                        .updateBook(b -> b.errors(), f -> f.input(i -> i.title()))
+----
+
+`$_addAllFields()` selects all the fields of an input object, for example before a hint on one of them.
+
+Some servers accept only one of the fields of an object, or give another meaning to `null` and to a field which is not sent. Select the object several times,
+with a name for each class and a common interface:
+
+[source,java]
+----
+.details(d -> d.pages(o -> o.$_hints(h -> h.nullable()))
+        .$_hints(h -> h.className("PagesChange")
+                .interfaceName("DetailsChange")))
+.details(d -> d.language()
+        .$_hints(h -> h.className("LanguageChange")
+                .interfaceName("DetailsChange")))
+----
+
+The field `details` has the type `DetailsChange`: your code gives it a `PagesChange`, which sends `null` when it has no value, or a `LanguageChange`.
+
+== Shared interfaces
+
+`SimpleCity`, the class of the selection `city` in <<use-a-selection-several-times>>, and `CityWithResidents` are two classes, and your code may need to handle both as a city.
+With the same `interfaceName`, they implement an interface which has the getters of the fields they have in common. The first class has it already, here is the second one, then the generated interface:
+
+[source,java,indent=0]
+----
+                        // The city contains superheroes which do not contain their city: the query ends
+                        .allCities(c -> c
+                                .$_addAllFields()
+                                .superheroes(s -> s
+                                        .name()
+                                        .$_hints(h -> h.className("Resident")))
+                                .$_hints(h -> h.className("CityWithResidents")
+                                        .interfaceName("City")))
+----
+
+[source,java]
+----
+package guide.model;
+
+public interface City {
+
+    /**
+     * The name of the city
+     */
+    String getName();
+
+    /**
+     * A short abbreviation or symbolic representation of the city
+     */
+    String getSymbol();
+}
+----
+
+This test uses `client`, the generated client. It puts the two classes in one list:
+
+[source,java,indent=0]
+----
+    @Test
+    void sharedInterface() {
+        List<City> cities = new ArrayList<>(client.allCities());
+        cities.add(client.city(1));
+        assertThat(cities).extracting(City::getSymbol)
+                .containsExactly("GTH", "GTH");
+    }
+----
+
+* The interface of input objects also has the setters.
+* If the interface has the name of the type and the classes have no name, they are `City1`, `City2`.
+* If the type of a common field has an interface too, the getter returns this interface: `Books getBooks()`, `List<? extends TitledBook> getNodes()`.
+* A qualified name is an existing interface: `interfaceName("com.foo.Payload")`. It is not generated.
+
+[#descriptions]
+== Javadoc
+
+The Javadoc of the client comes from the descriptions of the schema. The schema describes what the server has, not what your query does with it: several operations
+with the same field have the same description. A hint gives another one:
+
+[source,java,indent=0]
+----
+                        .library(l -> l.name()
+                                .$_hints(h -> h
+                                        .alias("getLibraryName") // <1>
+                                        .description("Finds only the name of the library.")
+                                        .className("NamedLibrary") // <2>
+                                        .classDescription("A library without its books.")))
+----
+<1> The name and the Javadoc of the method. For a field below an operation, they are the ones of the field
+<2> The name and the Javadoc of the class
+
+The rules for the descriptions:
+
+* The fields, the arguments, the input objects and the shared interfaces have such a hint too, see <<hints,All the hints>>.
+* When several selections give the same class, describe it in one of them. Two different descriptions are an error.
+* A deprecation of the schema stays in the Javadoc.
+* The enums and the custom scalars are not selected in a query: they always have the description of the schema.
+
+[#hints]
+== All the hints
+
+A hint is given with `$_hints(..)`, in the block of what it is about.
+
+[cols="2,2,5"]
+|===
+|On |Hint |Effect
+
+.6+|a type
+|`alias("powers")` |Alias of the field in the query. For an operation, the name of the method
+|`description("Their powers.")` |<<descriptions,Javadoc>> of the field. For an operation, the one of the method
+|`className("Resident")` |Name of the generated class
+|`classDescription("..")` |Javadoc of the generated class
+|`interfaceName("City")` |Interface of the generated class. Can be called several times
+|`interfaceName("City", "..")` |Same, with the Javadoc of the generated interface
+
+.3+|a simple field
+|`alias("label")` |Alias of the field in the query
+|`description("..")` |Javadoc of the field
+|`scalar("DateTime")` |Scalar to use instead of the one of the schema, when the schema is not precise enough. To correct it for all the queries, see xref:case-study-gitlab.adoc#corrections[the case study]
+
+|the arguments of a field
+|`alias("name")`, `description(..)` |Same as for the type, in the block of the arguments: for a selection which is used several times
+
+.3+|an argument
+|`description("..")` |Description of the parameter, `@param` in the Javadoc of the method
+|`parameterName("id")` |Name of the parameter of the method
+|`nonNull()` |The parameter is required, even if the argument is optional
+
+.4+|an input object
+|`className(..)`, `classDescription(..)`, `interfaceName(..)` |Same as for a type
+|`nullable()`, on a field |Sends `null` when the field has no value. By default the field is not sent. For an update, `null` often means "remove"
+|`scalar(..)`, on a field |Same as for a simple field
+|`description(..)`, on a field |Same as for a simple field
+|===
+
+== Limits
+
+* *An argument in a selection which is used several times*: when this happens in one operation, the arguments have the same parameter name. It is the error `The parameters of the operation 'search' have the same name: [booksFirst]`. `parameterName(..)` does not help, since it is the same selection. Create the selection in a method, and give the name of the parameter to this method.
+* *A type which contains itself*: the class of a response can not contain itself, so each level is a selection of its own.
+* *An argument which is a list of lists*, such as `[[Int]]`, needs SmallRye GraphQL `2.14.1` or newer. An older version sends a wrong type, and the server refuses the query.
+* *Subscriptions*, the third kind of operation in GraphQL, are not supported.
+
+// Page: outputs.html
+:gh-repo-name: graphql-client-generator
+:gh-repo-owner: jmini
+= Choose the client
+:description: The generated GraphQL clients: type-safe client for Quarkus and SmallRye, client for Spring, GraphQL documents, dynamic client.
+:clients: ../fixture/src/clients
+:test: ../fixture/src/test/java/example/GuideClientTest.java
+:quarkus-example: ../examples/countries-quarkus
+:spring-example: ../examples/countries-spring
+:spring-test: ../fixture/src/springTest/java/example/SpringClientTest.java
+
+You write your GraphQL queries in Java, with the _builders_: classes generated from the _schema_ of the server, the description of its types and fields. A generator then writes the _client_ for your queries: the code which your program calls.
+There are several generators, for the library which sends the queries in your program. This page helps to choose one, and is the reference of their options. To create a first project, read the xref:user-guide.adoc[user guide].
+
+:here-client:
+// The way from the schema to the program, included by several pages.
+// A page highlights its subject with the attribute here-builders, here-queries or here-client.
+:highlight: #line:C0392B;line.bold
+:legend-page:
+:legend-page: Red border: the subject of this page.
+:mark-builders:
+:mark-queries:
+:mark-client: {highlight}
+
+[plantuml,overview-{docname},svg,subs="attributes+"]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "**Schema**\nof the server" <<generated>> as schema
+rectangle "**Builders**\nJava classes\nto write queries" <<generated>> as builders {mark-builders}
+rectangle "**Queries**\nwritten in Java" <<manual>> as queries {mark-queries}
+rectangle "**Client**\na method for each query,\nclasses for the responses" <<generated>> as client {mark-client}
+rectangle "**Your program**" <<manual>> as program
+
+schema -right-> builders
+builders -right-> queries
+queries -right-> client
+client -right-> program
+....
+
+Yellow: what you write. Green: what is downloaded or generated. {legend-page}
+
+[cols="3,3,4"]
+|===
+|Generator |What it writes |Choose it when
+
+|`SmallRyeClientGenerator` |<<type-safe-client>>: an interface and the classes of the responses |You use Quarkus, or a program without framework
+|`SpringClientGenerator` |<<spring>>: a class with a method for each query, and the classes of the responses |You use Spring
+|`DocumentGenerator` |<<documents>>: a file `.graphql` for each query, and its variables as JSON |You use another client or another language, or want to try the queries in an editor
+|`SmallRyeDynamicClientGenerator` |<<dynamic-client>>: a class with a method for each query, without classes for the responses |You use Quarkus, or a program without framework, and read the responses as JSON
+|===
+
+_Type-safe_ means that the compiler knows the fields of the responses. The queries do not change with the generator.
+
+All the generators are used in the same way, in a small program which runs during the development:
+
+[source,java]
+----
+Schema schema = Schemas.read(Path.of("superheroes-graphqlschema.json")); // <1>
+SelectedOperations queries = SuperheroesQueries.select(); // <2>
+
+new SmallRyeClientGenerator(schema,
+        "superheroes.api", "SuperheroesClientApi", // <3>
+        "superheroes.model") // <4>
+        .generateTo(Path.of("src/main/java"), queries); // <5>
+----
+<1> The schema of the server, xref:user-guide.adoc#schema[downloaded in a file]
+<2> Your queries, xref:queries.adoc[written with the builders]
+<3> The package and the name of the interface
+<4> The package of the classes for the responses. Both packages are only for generated code
+<5> Writes the client in a source folder
+
+`generate(..)` returns the files. `SmallRyeClientGenerator` and `SpringClientGenerator` also have `generateTo(..)`, which writes them, and deletes the other Java files of the two packages.
+
+The examples of this page use a server with superheroes and their cities, as the page xref:queries.adoc[Write queries]. The complete projects, one for Quarkus and one for Spring, use the server with the countries of the user guide.
+
+[#type-safe-client]
+== Type-safe client for Quarkus (SmallRye)
+
+https://quarkus.io[Quarkus] calls GraphQL servers with https://smallrye.io/smallrye-graphql/[SmallRye GraphQL]: its extension https://quarkus.io/guides/smallrye-graphql-client[`quarkus-smallrye-graphql-client`] contains it. So the client for Quarkus is the one for SmallRye, and it also works without Quarkus.
+
+In Quarkus, inject the generated interface where you need it, here the one of the countries:
+
+[source,java,indent=0]
+----
+    @Inject
+    CountriesClientApi client;
+----
+
+Your Quarkus application needs this dependency. With Maven, its version comes from the `quarkus-bom`, which a Quarkus project already has:
+
+[tabs]
+======
+Maven::
++
+[source,xml,indent=0]
+----
+    <dependencies>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-smallrye-graphql-client</artifactId>
+        </dependency>
+    </dependencies>
+----
+
+Gradle::
++
+[source,groovy]
+----
+dependencies {
+    implementation enforcedPlatform('io.quarkus.platform:quarkus-bom:3.40.2')
+    implementation 'io.quarkus:quarkus-smallrye-graphql-client'
+}
+----
+======
+
+The folder https://github.com/{gh-repo-owner}/{gh-repo-name}/tree/main/examples/countries-quarkus[`examples/countries-quarkus`] is a complete project, for Maven and Gradle: the one of the xref:user-guide.adoc[user guide], as a Quarkus application, with the plugin of Quarkus in the build. The generated files are in it. To start it, run in this folder:
+
+[tabs]
+======
+Maven::
++
+[source,shell]
+----
+mvn -pl app package
+java -jar app/target/quarkus-app/quarkus-run.jar
+----
+
+Gradle::
++
+[source,shell]
+----
+gradle :app:quarkusRun
+----
+======
+
+=== Configuration
+
+`SmallRyeClientGenerator` has optional parameters:
+
+[source,java]
+----
+new SmallRyeClientGenerator(schema,
+        "superheroes.api", "SuperheroesClientApi", "superheroes.model",
+        "superheroes", // <1>
+        Map.of("DateTime", "java.time.OffsetDateTime"), // <2>
+        reason -> !reason.startsWith("Preview")); // <3>
+----
+<1> The name of the client in the configuration, see <<address,The address of the server>>
+<2> The Java classes for the _scalars_ of the server, its types of simple values. See <<scalars,The Java types of the scalars>>
+<3> What is really deprecated, see <<deprecation,Deprecations>>
+
+[#address]
+==== The address of the server
+
+The address is in the configuration, under the name of the client. Quarkus has its own keys:
+
+[tabs]
+======
+Quarkus::
++
+.application.properties
+[source,properties]
+----
+quarkus.smallrye-graphql-client.superheroes.url=http://localhost:8080/graphql
+----
+
+SmallRye without Quarkus::
++
+.META-INF/microprofile-config.properties
+[source,properties]
+----
+superheroes/mp-graphql/url=http://localhost:8080/graphql
+----
+======
+
+Without a name in the generator, Quarkus uses the full name of the interface: `quarkus.smallrye-graphql-client."superheroes.api.SuperheroesClientApi".url`.
+
+Without Quarkus, the program can also give the address, with `endpoint(..)`, as the xref:user-guide.adoc#use-the-client[user guide] does.
+
+[#scalars]
+==== The Java types of the scalars
+
+The Java class needs a static method `parse`, `of` or `valueOf` with a text, and its `toString()` must give this text again. For a scalar which is not in the map, a small class is generated.
+
+SmallRye derives the type of a variable from the Java class: a mapping which gives the wrong type for an argument is an error of the generator.
+
+[#deprecation]
+==== Deprecations
+
+What the schema marks as deprecated is `@Deprecated` in the builders and in the client, with the reason in the Javadoc. Some servers use this mark for something else, for example a field in preview.
+The last parameter of the generator decides from the reason. If it returns `false`, the code has neither `@Deprecated` nor `@deprecated`. The description stays, and `$_addAllFields()` still leaves the field out.
+
+`BuilderGenerator`, which writes the builders, has the same last parameter. The program `GenerateBuilders` of the user guide does not have it: xref:case-study-gitlab.adoc#generate-in-a-test[the case study] calls `BuilderGenerator`.
+
+==== Names of the variables
+
+Compile the generated interface with the option `-parameters`, as the user guide does: `options.compilerArgs << '-parameters'` with Gradle, the property `maven.compiler.parameters` with Maven. SmallRye uses the names of the parameters for the variables of the query. Without the option, the query works too, but it has `$arg0` and not `$code`: it is harder to read in the logs of the server.
+
+=== Interfaces and unions
+
+A query can select the fields of some types only of an interface or a union. The other types are empty nested classes: the client of SmallRye fails when it does not know the type of a value.
+A type added later on the server is not known either: generate the builders and the client again.
+See https://github.com/smallrye/smallrye-graphql/issues/2224[smallrye-graphql#2224].
+
+[#spring]
+== Client for Spring
+
+[source,java]
+----
+new SpringClientGenerator(schema,
+        "superheroes.api", "SuperheroesClient", "superheroes.model")
+        .generateTo(Path.of("src/main/java"), SuperheroesQueries.select());
+----
+
+The result is a class on top of the `GraphQlClient` of https://docs.spring.io/spring-graphql/reference/client.html[Spring for GraphQL]. It has the same methods as the <<type-safe-client>>, and its queries are constants. Here `url` is the address of the server:
+
+[source,java,indent=0]
+----
+            SuperheroesClient superheroes = new SuperheroesClient(HttpSyncGraphQlClient.create(RestClient.create(url)));
+
+            Superhero batman = superheroes.superhero(1);
+----
+
+In an application with Spring Boot, create it as a bean, here for the client of the countries. The address, the authentication and the timeouts are the ones of the `RestClient`:
+
+[source,java]
+----
+@Configuration
+public class CountriesConfiguration {
+
+    @Bean
+    CountriesClient countriesClient(RestClient.Builder builder, @Value("${countries.url}") String url) {
+        RestClient restClient = builder.baseUrl(url)
+                .build();
+        return new CountriesClient(HttpSyncGraphQlClient.create(restClient));
+    }
+}
+----
+
+The property `countries.url` is in the `application.properties` of the application. It needs these dependencies, with the versions of Spring Boot 4:
+
+[tabs]
+======
+Maven::
++
+[source,xml,indent=0]
+----
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.graphql</groupId>
+            <artifactId>spring-graphql</artifactId>
+        </dependency>
+    </dependencies>
+----
+
+Gradle::
++
+[source,groovy]
+----
+dependencies {
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    implementation 'org.springframework.boot:spring-boot-starter-restclient'
+    implementation 'org.springframework.graphql:spring-graphql'
+}
+----
+======
+
+The folder https://github.com/{gh-repo-owner}/{gh-repo-name}/tree/main/examples/countries-spring[`examples/countries-spring`] is a complete project with Spring Boot 4, for Maven and Gradle: the one of the xref:user-guide.adoc[user guide], with this client. The generated files are in it. The plugin of Spring Boot needs Gradle 8.14 or later. To start it, run in this folder:
+
+[tabs]
+======
+Maven::
++
+[source,shell]
+----
+mvn -pl app compile spring-boot:run
+----
+
+Gradle::
++
+[source,shell]
+----
+gradle :app:bootRun
+----
+======
+
+What to know about this client:
+
+* With Spring Boot 3, the starter with `RestClient` is `spring-boot-starter-web`.
+* The same generated code works with Spring Boot 3 and 4: the classes only have the annotations which Jackson 2 and Jackson 3 share. The settings of Jackson in the application, such as a naming strategy, do not change them.
+* An error of the server is a `FieldAccessException`, with the errors of the response. A `null` without error stays `null`, but a method which returns a list gives an empty list, as Spring does. A list inside an object, or a list of lists, stays `null`.
+* The client is a class, not an interface: there is nothing to implement. In a test, Mockito can replace it.
+* An optional argument which is `null` is not sent. For the fields of an input object, see the hint `nullable()` in xref:queries.adoc#hints[Write queries].
+* After the package of the classes, the generator has two optional parameters: the Java types of the scalars, which Jackson must know, and <<deprecation,the deprecations>>. There is no name for the configuration.
+* The methods wait for the response. There is nothing for `Mono` and for the subscriptions.
+
+Spring also names https://netflix.github.io/dgs/generating-code-from-schema/[DGS Codegen] to generate code. xref:why-builders.adoc[Why builders] compares the two.
+
+[#documents]
+== GraphQL documents
+
+In GraphQL, a _document_ is the text of a query. `schema` is the one of the first example of this page:
+
+[source,java]
+----
+for (SourceFile file : new DocumentGenerator(schema).generate(SuperheroesQueries.select())) {
+    file.writeTo(Path.of("src/main/resources"));
+}
+----
+
+Each query is a file in the folder `graphql-documents`:
+
+[source,graphql]
+----
+query superheroesWithPowers {
+    superheroesWithPowers: allSuperheroes {
+        name
+        powers: abilities {
+            __typename
+            ... on Superpower {
+                name
+            }
+        }
+    }
+}
+----
+
+A client reads the file and sends it with the variables. The classes of the responses are yours. For example, https://docs.spring.io/spring-graphql/reference/client.html[Spring for GraphQL] finds the files by name:
+
+[source,java]
+----
+client.documentName("superhero").variable("heroId", 1).retrieveSync("superhero").toEntity(Superhero.class);
+----
+
+[#variables]
+=== Try a query in an editor
+
+An editor such as https://github.com/graphql/graphiql[GraphiQL] needs the variables of the query as JSON. `generateVariables(..)` writes a file `<name>.variables.json` for each query. It is a file to fill in, so write it outside of your program:
+
+[source,java]
+----
+DocumentGenerator generator = new DocumentGenerator(schema);
+for (SourceFile file : generator.generateVariables(SuperheroesQueries.select())) {
+    file.writeTo(Path.of("build"));
+}
+----
+
+For the mutation `createSuperhero`, the file `createSuperhero.variables.json` is:
+
+[source,json]
+----
+{
+    "superhero": {
+        "city": "<CityInput>",
+        "gender": "<Gender>",
+        "name": "<String>"
+    }
+}
+----
+
+* Each value is the type in the schema. Replace it, or remove the line if the variable is optional: the type of a required one ends with `!`.
+* A list or an object does not show if it is required: look at the first line of the query, or at the schema.
+* A default value is written after the type: `<Int = 10>`.
+* An optional object inside another one is only its type, except if you selected its fields in the query.
+* A query without variable has no file.
+
+WARNING: Do not send a mutation before all the values are replaced or removed: the server accepts `<String>` as a text.
+
+The headers are not generated: they depend on the server, not on the query. Many servers need this one, in the tab for the headers of the editor:
+
+[source,json]
+----
+{ "Authorization": "Bearer <token>" }
+----
+
+[#dynamic-client]
+== Dynamic client for Quarkus (SmallRye)
+
+The _dynamic client_ of SmallRye sends the text of a query, and returns JSON. The generated class has a method for each query, with its text and its parameters, and no classes for the responses:
+
+[source,java]
+----
+new SmallRyeDynamicClientGenerator(schema, "superheroes", "SuperheroesDynamicClient")
+        .generate(SuperheroesQueries.select())
+        .writeTo(Path.of("src/main/java"));
+----
+
+An _input object_, an object which is sent as an argument, is a map. The response is read by name. Here `url` is the address of the server, and `city` and `createSuperhero` are two of the queries:
+
+[source,java,indent=0]
+----
+        try (DynamicGraphQLClient dynamicClient = DynamicGraphQLClientBuilder.newBuilder()
+                .url(url)
+                .build()) {
+            SuperheroesDynamicClient superheroes = new SuperheroesDynamicClient(dynamicClient);
+
+            Response city = superheroes.city(1);
+            String name = city.getData()
+                    .getJsonObject("city")
+                    .getString("name");
+
+            Response robin = superheroes.createSuperhero(Map.of("name", "Robin"));
+        }
+----
+
+// Page: case-study-gitlab.html
+= Case study: GitLab, with the builders in a library
+:fold: tags
+
+With GraphQL Client Generator, you write GraphQL queries in Java with the _builders_: classes generated from the _schema_ of the server, the description of its types and fields. The _client_, the code which your program calls, is then generated from your queries.
+
+This page shows how to share the builders of a large server between several projects. To create a first project, read the xref:user-guide.adoc[user guide]: there, all of this is in one project. It is the right choice for a server which is used by one project. The https://docs.gitlab.com/api/graphql/[GraphQL API of GitLab] is another case:
+
+* The schema is large: it gives more than 3000 builders. No project wants them in its sources.
+* Many projects use the same server, each one with a few queries.
+
+So the work is split. The builders are a library, https://github.com/gitlab4j/gitlab4j-graphql-builders[`gitlab4j-graphql-builders`], and each project writes its own queries with it, and generates its own client.
+
+[plantuml,case-study,svg]
+....
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor<<generated>> #DCEFD8
+  BackgroundColor<<manual>> #FFF3C4
+}
+hide stereotype
+
+rectangle "gitlab4j-graphql-builders" {
+  rectangle "**Schema**\nof GitLab" <<generated>> as schema
+  rectangle "**Builders**" <<generated>> as builders
+  schema --> builders
+}
+rectangle "        project 1        " as project1 {
+  rectangle "**Queries**" <<manual>> as queries1
+  rectangle "**Client**" <<generated>> as client1
+  queries1 --> client1
+}
+rectangle "        project 2        " as project2 {
+  rectangle "**Queries**" <<manual>> as queries2
+  rectangle "**Client**" <<generated>> as client2
+  queries2 --> client2
+}
+builders --> project1 : library
+builders --> project2 : library
+....
+
+Green: generated or downloaded. Yellow: written by hand. In a box, an arrow goes from a file to what is generated from it.
+
+== The library: the schema and the builders
+
+The library contains the builders, and the schema as resource: the projects need it to generate their client. Its users only need one small dependency, `graphql-builder-api`, which comes with it.
+
+=== Generate in a test
+
+The user guide starts a program which writes the files. Here a **test** does it, `src/generateBuilders/java/org/gitlab4j/graphql/generator/GenerateBuildersTest.java`:
+
+[source,java]
+----
+package org.gitlab4j.graphql.generator;
+
+import fr.jmini.genovify.testing.GeneratedFiles;
+import fr.jmini.gql.schema.model.Schema;
+import fr.jmini.gqlcg.builder.BuilderGenerator;
+import fr.jmini.gqlcg.schema.Schemas;
+import java.io.IOException;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+
+class GenerateBuildersTest {
+
+    @Test
+    void builders() throws IOException {
+        Schema schema = Schemas.read(Path.of(
+                "src/main/resources/org/gitlab4j/graphql/gitlab-graphqlschema.json"));
+        BuilderGenerator generator = new BuilderGenerator(
+                schema, "org.gitlab4j.graphql.builder", "GitLabCg"); // <1>
+        GeneratedFiles.INSTANCE.assertFolderUpToDate(
+                Path.of("src/main/java"), "org/gitlab4j/graphql/builder", generator.generate());
+    }
+}
+----
+<1> The package of the builders, and the class to start a query with
+
+`GeneratedFiles`, from the library https://github.com/jmini/genovify[Genovify], compares the generated files with the ones of the project:
+
+* If they are the same, the test passes.
+* If not, it updates the files, deletes the ones which are not generated any more, and fails. Check the difference with git, and run the test again: it passes.
+
+Why this is useful for a library:
+
+* The build of each pull request checks that the committed files are the ones of the schema and of the generator. Nobody can forget to generate them, or edit them by hand.
+* A new version of the generator shows its effect in the difference, before a release.
+
+The test is in its own source set, `generateBuilders`, and not in `test`: a builder which does not compile must not block the generator which can correct it. The file `build.gradle`:
+
+[source,groovy]
+----
+plugins {
+    id 'java-library'
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceSets {
+    generateBuilders
+}
+
+dependencies {
+    api 'fr.jmini.graphql-client-generator:graphql-builder-api:1.0.0'
+
+    generateBuildersImplementation 'fr.jmini.graphql-client-generator:graphql-builder-generator:1.0.0'
+    generateBuildersImplementation 'fr.jmini.genovify:genovify-testing:1.0.0'
+    generateBuildersImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+    generateBuildersRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.13.4'
+}
+
+tasks.register('downloadSchema', JavaExec) { // <1>
+    classpath = sourceSets.generateBuilders.runtimeClasspath
+    mainClass = 'fr.jmini.gqlcg.schema.DownloadSchema'
+    args 'https://gitlab.com/api/graphql',
+            'src/main/resources/org/gitlab4j/graphql/gitlab-graphqlschema.json'
+}
+
+def generateBuilders = tasks.register('generateBuilders', Test) {
+    testClassesDirs = sourceSets.generateBuilders.output.classesDirs
+    classpath = sourceSets.generateBuilders.runtimeClasspath
+    useJUnitPlatform()
+    maxHeapSize = '1g'
+    doNotTrackState('It compares files which are not inputs') // <2>
+    mustRunAfter 'downloadSchema'
+}
+tasks.named('compileJava') { mustRunAfter generateBuilders }
+tasks.named('processResources') { mustRunAfter 'downloadSchema' }
+tasks.named('check') { dependsOn generateBuilders }
+----
+<1> Writes the schema of the server in the resources of the library
+<2> Gradle does not run a test again if its classes did not change. This one must always run: it reads the schema, and compares the committed files
+
+`gitlab4j-graphql-builders` publishes one artifact for each version of GitLab, with this version at the end of the artifact id: `gitlab4j-graphql-builders-19.5`. The build above does not set it, since it is only useful for a library which supports several versions of a server.
+
+The commands use the Gradle wrapper, as in the xref:user-guide.adoc#setup[user guide]. The first time, and for each new version of GitLab:
+
+[source,shell]
+----
+./gradlew downloadSchema
+./gradlew generateBuilders
+----
+
+The second command fails when it changed files, since it is a test. Run it again: it passes.
+
+The same idea works for the client of a project.
+
+[#corrections]
+=== Correct the schema
+
+A _scalar_ is a type of simple values. GitLab returns the id of a board with the scalar `ID`, but a mutation which takes a board expects a `BoardID`. With the schema as it is, each query would need a xref:queries.adoc#hints[hint], an option for the generated code.
+The library corrects it once, for all its users. The class of the test has the corrections:
+
+[source,java]
+----
+private static final Map<String, String> SCALAR_CORRECTIONS = Map.of(
+        "Board.id", "BoardID",
+        "BoardList.id", "ListID",
+        "Todo.id", "TodoID");
+----
+
+They are the next parameter of the generator:
+
+[source,java]
+----
+new BuilderGenerator(schema, "org.gitlab4j.graphql.builder", "GitLabCg", SCALAR_CORRECTIONS)
+----
+
+When a new version of the schema has the right type, the generator fails and asks to remove the correction.
+With `GenerateBuilders`, as in the user guide, the corrections are the last arguments: `Board.id=BoardID`.
+
+=== Experiments are not deprecated
+
+GitLab marks a new field as deprecated as long as it is an experiment, with the reason `Status: Experiment`. These are most of its deprecated fields, and the
+real deprecations are lost among them. The library uses the last parameter of `BuilderGenerator`, for the xref:outputs.adoc#deprecation[deprecations]:
+
+[source,java]
+----
+new BuilderGenerator(schema, "org.gitlab4j.graphql.builder", "GitLabCg", SCALAR_CORRECTIONS,
+        reason -> !reason.contains("Status: Experiment"))
+----
+
+A project can give the same function to `SmallRyeClientGenerator` for its client.
+
+== A project: the queries and the client
+
+The project has no builders and no schema. Both come from the library, only for the queries. Here they are in a source set of the project, instead of a second module as in the user guide. In `build.gradle`:
+
+[source,groovy]
+----
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceSets {
+    queries
+}
+
+dependencies {
+    queriesImplementation 'org.gitlab4j:gitlab4j-graphql-builders-19.5:1.0.0' // <1>
+    queriesImplementation 'fr.jmini.graphql-client-generator:graphql-client-generator:1.0.0'
+
+    implementation 'io.smallrye:smallrye-graphql-client-implementation-vertx:2.18.6' // <2>
+    implementation 'io.smallrye:smallrye-graphql-api:2.18.6'
+}
+
+tasks.register('generateClient', JavaExec) {
+    classpath = sourceSets.queries.runtimeClasspath
+    mainClass = 'example.GenerateClient'
+}
+compileJava {
+    mustRunAfter 'generateClient'
+    options.compilerArgs << '-parameters'
+}
+----
+<1> `19.5` is the version of GitLab, `1.0.0` the one of the library
+<2> The library which sends the queries, for the program
+
+The queries are written as in the user guide. Only the schema is read in another way, from the library. The file `src/queries/java/example/GenerateClient.java`:
+
+[source,java]
+----
+package example;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+import org.gitlab4j.graphql.builder.GitLabCg;
+
+import fr.jmini.gql.schema.model.Schema;
+import fr.jmini.gqlcg.client.SmallRyeClientGenerator;
+import fr.jmini.gqlcg.query.SelectedOperations;
+import fr.jmini.gqlcg.schema.Schemas;
+
+public class GenerateClient {
+
+    public static void main(String[] args) throws IOException {
+        Schema schema = Schemas.readResource(
+                GitLabCg.class, "/org/gitlab4j/graphql/gitlab-graphqlschema.json");
+
+        SelectedOperations queries = new GitLabCg()
+                .query(q -> q
+                        .project(p -> p
+                                .id()
+                                .name()))
+                .build();
+
+        new SmallRyeClientGenerator(schema,
+                "example.gitlab.api", "GitLabApi", "example.gitlab.model")
+                .generateTo(Path.of("src/main/java"), queries);
+    }
+}
+----
+
+[source,shell]
+----
+./gradlew generateClient
+----
+
+The generated client has two files, the interface `GitLabApi` and the class `Project`: nothing remains of the thousands of builders.
+
+== When GitLab changes
+
+. The library downloads the new schema, generates the builders, and is released with a new version.
+. A project updates the version of the library, and generates its client. If a field of its queries was removed, it does not compile.
+. The projects which do not need the new version change nothing.

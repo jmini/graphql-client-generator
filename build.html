@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<title>Build and release</title>
+<link rel="stylesheet" href="css/site.css">
+<script src="js/setup.js"></script><script defer src="js/site.js"></script>
+<link rel="describedby" href="llms.txt">
+</head>
+<body class="article toc2 toc-left"><div id="banner-container" class="container" role="banner">
+  <div id="banner" class="contained" role="banner">
+    <a id="site-title" href="index.html">GraphQL Client Generator</a>
+    <button id="toggle-nav" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+<nav id="site-nav" aria-label="Site"><ul>
+<li><a href="user-guide.html">User guide</a></li>
+<li><a href="why-builders.html">Why builders</a></li>
+<li><details><summary>Reference</summary>
+<ul>
+<li><a href="queries.html">Write queries</a></li>
+<li><a href="outputs.html">Choose the client</a></li>
+</ul></details></li>
+<li><a href="case-study-gitlab.html">Case study</a></li>
+<li><details><summary class="current">Project</summary>
+<ul>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="adr/index.html">Decisions</a></li>
+<li><a href="build.html" class="current" aria-current="page">Build and release</a></li>
+<li><a href="https://github.com/jmini/graphql-client-generator">GitHub</a></li>
+</ul></details></li>
+</ul></nav>
+    <div id="switch-theme">
+      <input type="checkbox" id="switch-theme-checkbox" />
+      <label for="switch-theme-checkbox">Dark Theme</label>
+    </div>
+  </div>
+</div>
+<div id="tocbar-container" class="container" role="navigation">
+  <div id="tocbar" class="contained" role="navigation">
+    <button id="toggle-toc"></button>
+  </div>
+</div>
+<div id="main-container" class="container">
+  <div id="main" class="contained">
+    <div id="doc" class="doc">
+<div id="header">
+<h1>Build and release</h1>
+<div class="details">
+<span id="revnumber">version 1.0.0,</span>
+<span id="revdate">2026-12-31</span>
+</div>
+<div id="toc" class="toc2">
+<div id="toctitle">Table of Contents</div>
+<span id="toc-page-title"><a href="#">Build and release</a></span><ul class="sectlevel1">
+<li><a href="#build">Build</a></li>
+<li><a href="#for-project-maintainers">For project maintainers</a></li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>How to build GraphQL Client Generator itself, the generators of Java clients for a GraphQL server, and to release it. To use it in your project, read the <a href="user-guide.html">user guide</a>.</p>
+</div>
+<div class="paragraph">
+<p>Built with Gradle 9, with the wrapper <code>gradlew</code> of the repository. A Java 17 toolchain compiles and runs the tests: Gradle downloads this JDK if it is not installed.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="build"><a class="anchor" href="#build"></a>Build</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Command to compile and run all the tests:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>./gradlew build</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The generated files are committed: the builders, which are the classes to write queries, and the clients. The tasks which write them are tests. When a file is not the same as the generated one, they update it and fail. Check the difference with git, and run them again: they pass.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>./gradlew --continue generateBuilders
+./gradlew --continue generateClients</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>They also update the files of the projects in <code>examples</code>. <code>checkMavenExample</code>, a part of <code>build</code>, does their steps with Maven and compares the result.</p>
+</div>
+<div class="paragraph">
+<p>The build fails if the code is not formatted. Command to format it, with Spotless:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>./gradlew spotlessApply</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Command to deploy to your local maven repository:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>./gradlew publishToMavenLocal</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Command to build the documentation page:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>./gradlew asciidoctor</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The output of this command is an HTML page located at <code>&lt;git repo root&gt;/build/docs/html5/index.html</code>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="for-project-maintainers"><a class="anchor" href="#for-project-maintainers"></a>For project maintainers</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A release is published to Maven Central (Central Portal) with <a href="https://jreleaser.org/">JReleaser</a>:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><code>publish</code> writes the artifacts of the modules to <code>build/staging-deploy</code>. Nothing leaves the computer.</p>
+</li>
+<li>
+<p><code>jreleaserDeploy</code> checks the POMs, signs the artifacts, uploads them and waits until they are published. It does nothing for a <code>SNAPSHOT</code> version.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>JReleaser reads the credentials from environment variables, or from its configuration file in <code>~/.jreleaser/</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>JRELEASER_MAVENCENTRAL_USERNAME</code>, <code>JRELEASER_MAVENCENTRAL_PASSWORD</code>: user token of the Central Portal</p>
+</li>
+<li>
+<p><code>JRELEASER_GPG_PUBLIC_KEY</code>, <code>JRELEASER_GPG_SECRET_KEY</code>, <code>JRELEASER_GPG_PASSPHRASE</code></p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Command to perform a release, from the <code>main</code> branch:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>./gradlew release -Prelease.useAutomaticVersion=true</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The GitHub release is not part of it. Command to create it, once the tag is pushed:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>gh release create 1.0.0 --verify-tag --generate-notes</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Command to try the deployment of a version, without uploading:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>./gradlew -Pversion=1.0.0 clean publish jreleaserDeploy --dryrun</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Command to upload the documentation page on GitHub pages:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>./gradlew gitPublishPush</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+Version 1.0.0<br>
+Last updated 2026-12-31 08:24:10 +0100
+</div>
+</div>
+</div>
+  </div>
+</div>
+</body>
+</html>

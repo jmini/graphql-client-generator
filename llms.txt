@@ -1,0 +1,24 @@
+# GraphQL Client Generator
+
+> Generate type-safe GraphQL clients for Java from queries written in Java. For Quarkus (SmallRye GraphQL), Spring, or a program without framework.
+
+The text of the pages in one file, in AsciiDoc: [llms-full.txt](llms-full.txt)
+
+## Pages
+
+- [GraphQL Client Generator](index.html): Generate type-safe GraphQL clients for Java from queries written in Java. For Quarkus (SmallRye GraphQL), Spring, or a program without framework.
+- [User guide](user-guide.html)
+- [Why builders](why-builders.html)
+- [Case study](case-study-gitlab.html)
+
+## Reference
+
+- [Write queries](queries.html)
+- [Choose the client](outputs.html): The generated GraphQL clients: type-safe client for Quarkus and SmallRye, client for Spring, GraphQL documents, dynamic client.
+
+## Project
+
+- [Architecture](architecture.html)
+- [Decisions](adr/index.html)
+- [Build and release](build.html)
+- [GitHub](https://github.com/jmini/graphql-client-generator)

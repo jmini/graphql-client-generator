@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<title>9. Correct the scalars of the schema in the builders</title>
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/setup.js"></script><script defer src="../js/site.js"></script>
+<link rel="describedby" href="../llms.txt">
+</head>
+<body class="article toc2 toc-left"><div id="banner-container" class="container" role="banner">
+  <div id="banner" class="contained" role="banner">
+    <a id="site-title" href="../index.html">GraphQL Client Generator</a>
+    <button id="toggle-nav" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+<nav id="site-nav" aria-label="Site"><ul>
+<li><a href="../user-guide.html">User guide</a></li>
+<li><a href="../why-builders.html">Why builders</a></li>
+<li><details><summary>Reference</summary>
+<ul>
+<li><a href="../queries.html">Write queries</a></li>
+<li><a href="../outputs.html">Choose the client</a></li>
+</ul></details></li>
+<li><a href="../case-study-gitlab.html">Case study</a></li>
+<li><details><summary class="current">Project</summary>
+<ul>
+<li><a href="../architecture.html">Architecture</a></li>
+<li><a href="../adr/index.html" class="current" aria-current="true">Decisions</a></li>
+<li><a href="../build.html">Build and release</a></li>
+<li><a href="https://github.com/jmini/graphql-client-generator">GitHub</a></li>
+</ul></details></li>
+</ul></nav>
+    <div id="switch-theme">
+      <input type="checkbox" id="switch-theme-checkbox" />
+      <label for="switch-theme-checkbox">Dark Theme</label>
+    </div>
+  </div>
+</div>
+<div id="tocbar-container" class="container" role="navigation">
+  <div id="tocbar" class="contained" role="navigation">
+    <button id="toggle-toc"></button>
+  </div>
+</div>
+<div id="main-container" class="container">
+  <div id="main" class="contained">
+    <div id="doc" class="doc">
+<div id="header">
+<h1>9. Correct the scalars of the schema in the builders</h1>
+<div class="details">
+<span id="revnumber">version 1.0.0,</span>
+<span id="revdate">2026-12-31</span>
+</div>
+<div id="toc" class="toc2">
+<div id="toctitle">Table of Contents</div>
+<span id="toc-page-title"><a href="#">9. Correct the scalars of the schema in the builders</a></span><ul class="sectlevel1">
+<li><a href="#context">Context</a></li>
+<li><a href="#decision">Decision</a></li>
+<li><a href="#consequences">Consequences</a></li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p><strong>Status:</strong> accepted<br>
+<strong>Date:</strong> 2026-12-28</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="context"><a class="anchor" href="#context"></a>Context</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A <em>scalar</em> is a type of simple values. A server can have its own, such as <code>BoardID</code>. The <em>builders</em> are the Java classes to write queries, generated from the schema by <code>BuilderGenerator</code>. A <em>hint</em> is an option in such a query.</p>
+</div>
+<div class="paragraph">
+<p>Some schemas are not consistent: GitLab returns the id of a board as <code>ID</code>, but an argument needs a <code>BoardID</code>. The hint <code>scalar(..)</code> corrects it in one query,
+every query of every project has to repeat it.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="decision"><a class="anchor" href="#decision"></a>Decision</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>BuilderGenerator</code> has a list of corrections, <code>Board.id</code> to <code>BoardID</code>. The generated builder gives the right scalar when the field is selected.
+A hint in a query still has the priority.</p>
+</div>
+<div class="paragraph">
+<p>The file of the schema stays as the server gave it.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="consequences"><a class="anchor" href="#consequences"></a>Consequences</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>A library of builders is correct for all its users. The generator of the client needs neither the list nor another schema.</p>
+</li>
+<li>
+<p>A correction which is wrong, or which the schema does not need any more, is an error when the builders are generated.</p>
+</li>
+<li>
+<p>Only the scalars of the fields can be corrected, not the ones of the arguments and of the input objects.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+Version 1.0.0<br>
+Last updated 2026-12-31 08:24:10 +0100
+</div>
+</div>
+</div>
+  </div>
+</div>
+</body>
+</html>

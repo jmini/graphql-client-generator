@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<title>User guide</title>
+<link rel="stylesheet" href="css/site.css">
+<script src="js/setup.js"></script><script defer src="js/site.js"></script>
+<link rel="describedby" href="llms.txt">
+</head>
+<body class="article toc2 toc-left"><div id="banner-container" class="container" role="banner">
+  <div id="banner" class="contained" role="banner">
+    <a id="site-title" href="index.html">GraphQL Client Generator</a>
+    <button id="toggle-nav" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+<nav id="site-nav" aria-label="Site"><ul>
+<li><a href="user-guide.html" class="current" aria-current="page">User guide</a></li>
+<li><a href="why-builders.html">Why builders</a></li>
+<li><details><summary>Reference</summary>
+<ul>
+<li><a href="queries.html">Write queries</a></li>
+<li><a href="outputs.html">Choose the client</a></li>
+</ul></details></li>
+<li><a href="case-study-gitlab.html">Case study</a></li>
+<li><details><summary>Project</summary>
+<ul>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="adr/index.html">Decisions</a></li>
+<li><a href="build.html">Build and release</a></li>
+<li><a href="https://github.com/jmini/graphql-client-generator">GitHub</a></li>
+</ul></details></li>
+</ul></nav>
+    <div id="switch-theme">
+      <input type="checkbox" id="switch-theme-checkbox" />
+      <label for="switch-theme-checkbox">Dark Theme</label>
+    </div>
+  </div>
+</div>
+<div id="tocbar-container" class="container" role="navigation">
+  <div id="tocbar" class="contained" role="navigation">
+    <button id="toggle-toc"></button>
+  </div>
+</div>
+<div id="main-container" class="container">
+  <div id="main" class="contained">
+    <div id="doc" class="doc">
+<div id="header">
+<h1>User guide</h1>
+<div class="details">
+<span id="revnumber">version 1.0.0,</span>
+<span id="revdate">2026-12-31</span>
+</div>
+<div id="toc" class="toc2">
+<div id="toctitle">Table of Contents</div>
+<span id="toc-page-title"><a href="#">User guide</a></span><ul class="sectlevel1">
+<li><a href="#what-you-will-do">What you will do</a></li>
+<li><a href="#the-example-a-program-with-the-countries-of-the-world">The example: a program with the countries of the world</a>
+<ul class="sectlevel2">
+<li><a href="#the-server">The server</a></li>
+<li><a href="#the-files-of-the-example">The files of the example</a></li>
+<li><a href="#setup">Set up the tool</a></li>
+</ul>
+</li>
+<li><a href="#schema">Get the schema</a></li>
+<li><a href="#builders">Generate the builders</a></li>
+<li><a href="#queries">Write the queries</a></li>
+<li><a href="#client">Generate the client</a></li>
+<li><a href="#use-the-client">Use the client</a></li>
+<li><a href="#when-something-changes">When something changes</a></li>
+<li><a href="#next">Next</a></li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>GraphQL Client Generator generates the Java <em>client</em> of a GraphQL server from your queries: a method for each query, and classes for the responses, which have the fields of the query and no others.
+You write the queries in Java, with the <em>builders</em>: classes which are generated from the <em>schema</em> of the server, the description of its types and fields.</p>
+</div>
+<div class="paragraph">
+<p>This guide creates a first project, from an empty folder: a small program which reads data from a public GraphQL server. At the end, you know what to run when a query or the server changes.</p>
+</div>
+<div class="paragraph">
+<p>If you do not know GraphQL, read <a href="https://graphql.org/learn/queries/">Queries</a> first: it is enough for this guide. To compare with the other solutions, read <a href="why-builders.html">Why builders</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="what-you-will-do"><a class="anchor" href="#what-you-will-do"></a>What you will do</h2>
+<div class="sectionbody">
+<div class="imageblock">
+<div class="content">
+<img src="overview-user-guide.svg" alt="overview user guide" width="744" height="87">
+</div>
+</div>
+<div class="paragraph">
+<p>Yellow: what you write. Green: what is downloaded or generated. </p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 33.3333%;">
+<col style="width: 25%;">
+<col style="width: 25.0001%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Step</th>
+<th class="tableblock halign-left valign-top">What happens</th>
+<th class="tableblock halign-left valign-top">Result</th>
+<th class="tableblock halign-left valign-top">When to do it again</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#schema">Get the schema</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Download the description of the server: the list of its types and fields</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A JSON file</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The server changed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#builders">Generate the builders</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The Java classes to write queries are generated from the schema</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Java classes</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The schema changed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#queries">Write the queries</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Choose the fields that you need, with the builders</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Your code</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">You need other data</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#client">Generate the client</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The client is generated from your queries</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Java classes, used by your program</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A query or the schema changed</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>You only write the queries. The three other steps are small Java programs. Start them with the tool that you prefer: this guide has the commands for JBang, Maven and Gradle.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="the-example-a-program-with-the-countries-of-the-world"><a class="anchor" href="#the-example-a-program-with-the-countries-of-the-world"></a>The example: a program with the countries of the world</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>In this guide you create <code>countries</code>, a small Java program which calls a public GraphQL server.</p>
+</div>
+<div class="sect2">
+<h3 id="the-server"><a class="anchor" href="#the-server"></a>The server</h3>
+<div class="paragraph">
+<p><a href="https://github.com/trevorblades/countries">Countries</a> is a public server with the countries of the world, their continents and their languages. It needs no account.
+Open <a href="https://countries.trevorblades.com/" class="bare">https://countries.trevorblades.com/</a> in a browser to try a query.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="the-files-of-the-example"><a class="anchor" href="#the-files-of-the-example"></a>The files of the example</h3>
+<div class="paragraph">
+<p>The folder <code>countries</code> has two parts, because your program does not need the builders and the generators:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>countries
+├── codegen                                 used during the development
+│   ├── countries-graphqlschema.json        the schema, downloaded
+│   └── src/main/java
+│       ├── countries/builder               the builders, generated
+│       └── example
+│           ├── CountriesQueries.java       your queries
+│           └── GenerateClient.java         starts the generator of the client
+└── app                                     your program
+    └── src/main/java
+        ├── countries/api                   the client, generated: its interface
+        ├── countries/model                 the client, generated: the classes of the responses
+        └── example/Main.java</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The complete example is in the folder <a href="https://github.com/jmini/graphql-client-generator/tree/main/examples/countries"><code>examples/countries</code></a> of the repository. The Java files are the same for the three tools.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="setup"><a class="anchor" href="#setup"></a>Set up the tool</h3>
+<div class="paragraph">
+<p>You need Java 17 or later, and one of these tools. Create an empty folder <code>countries</code>, and run all the commands of this guide from it.</p>
+</div>
+<div id="tabs-1" class="openblock tabs is-sync is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-1-jbang" class="tab">
+<p>JBang</p>
+</li>
+<li id="tabs-1-maven" class="tab">
+<p>Maven</p>
+</li>
+<li id="tabs-1-gradle" class="tab">
+<p>Gradle</p>
+</li>
+</ul>
+</div>
+<div id="tabs-1-jbang--panel" class="tabpanel" aria-labelledby="tabs-1-jbang">
+<div class="paragraph">
+<p>Install <a href="https://www.jbang.dev">JBang</a>. There is no file to write yet: it downloads what a command needs.</p>
+</div>
+</div>
+<div id="tabs-1-maven--panel" class="tabpanel" aria-labelledby="tabs-1-maven">
+<div class="paragraph">
+<p>Install <a href="https://maven.apache.org/install.html">Maven</a>, then create these files.</p>
+</div>
+<div class="paragraph">
+<p>The file <code>pom.xml</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-xml" data-lang="xml">&lt;project xmlns="http://maven.apache.org/POM/4.0.0"&gt;
+    &lt;modelVersion&gt;4.0.0&lt;/modelVersion&gt;
+    &lt;groupId&gt;example&lt;/groupId&gt;
+    &lt;artifactId&gt;countries&lt;/artifactId&gt;
+    &lt;version&gt;1.0&lt;/version&gt;
+    &lt;packaging&gt;pom&lt;/packaging&gt;
+
+    &lt;modules&gt;
+        &lt;module&gt;codegen&lt;/module&gt;
+        &lt;module&gt;app&lt;/module&gt;
+    &lt;/modules&gt;
+
+    &lt;properties&gt;
+        &lt;maven.compiler.release&gt;17&lt;/maven.compiler.release&gt;
+        &lt;project.build.sourceEncoding&gt;UTF-8&lt;/project.build.sourceEncoding&gt;
+    &lt;/properties&gt;
+
+    &lt;build&gt;
+        &lt;pluginManagement&gt;
+            &lt;plugins&gt;
+                &lt;plugin&gt;
+                    &lt;artifactId&gt;maven-compiler-plugin&lt;/artifactId&gt;
+                    &lt;version&gt;3.14.0&lt;/version&gt;
+                &lt;/plugin&gt;
+                &lt;plugin&gt;
+                    &lt;groupId&gt;org.codehaus.mojo&lt;/groupId&gt;
+                    &lt;artifactId&gt;exec-maven-plugin&lt;/artifactId&gt;
+                    &lt;version&gt;3.8.0&lt;/version&gt;
+                &lt;/plugin&gt;
+            &lt;/plugins&gt;
+        &lt;/pluginManagement&gt;
+    &lt;/build&gt;
+&lt;/project&gt;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The file <code>codegen/pom.xml</code>. Its dependencies are the generators, and each <code>execution</code> is one step:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-xml" data-lang="xml">&lt;project xmlns="http://maven.apache.org/POM/4.0.0"&gt;
+    &lt;modelVersion&gt;4.0.0&lt;/modelVersion&gt;
+    &lt;parent&gt;
+        &lt;groupId&gt;example&lt;/groupId&gt;
+        &lt;artifactId&gt;countries&lt;/artifactId&gt;
+        &lt;version&gt;1.0&lt;/version&gt;
+    &lt;/parent&gt;
+    &lt;artifactId&gt;codegen&lt;/artifactId&gt;
+
+    &lt;dependencies&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;fr.jmini.graphql-client-generator&lt;/groupId&gt;
+            &lt;artifactId&gt;graphql-builder-generator&lt;/artifactId&gt;
+            &lt;version&gt;1.0.0&lt;/version&gt;
+        &lt;/dependency&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;fr.jmini.graphql-client-generator&lt;/groupId&gt;
+            &lt;artifactId&gt;graphql-client-generator&lt;/artifactId&gt;
+            &lt;version&gt;1.0.0&lt;/version&gt;
+        &lt;/dependency&gt;
+    &lt;/dependencies&gt;
+
+    &lt;build&gt;
+        &lt;plugins&gt;
+            &lt;plugin&gt;
+                &lt;groupId&gt;org.codehaus.mojo&lt;/groupId&gt;
+                &lt;artifactId&gt;exec-maven-plugin&lt;/artifactId&gt;
+                &lt;executions&gt;
+                    &lt;execution&gt;
+                        &lt;id&gt;download-schema&lt;/id&gt;
+                        &lt;configuration&gt;
+                            &lt;mainClass&gt;fr.jmini.gqlcg.schema.DownloadSchema&lt;/mainClass&gt;
+                            &lt;arguments&gt;
+                                &lt;argument&gt;https://countries.trevorblades.com/&lt;/argument&gt;
+                                &lt;argument&gt;codegen/countries-graphqlschema.json&lt;/argument&gt;
+                            &lt;/arguments&gt;
+                        &lt;/configuration&gt;
+                    &lt;/execution&gt;
+                    &lt;execution&gt;
+                        &lt;id&gt;generate-builders&lt;/id&gt;
+                        &lt;configuration&gt;
+                            &lt;mainClass&gt;fr.jmini.gqlcg.builder.GenerateBuilders&lt;/mainClass&gt;
+                            &lt;arguments&gt;
+                                &lt;argument&gt;codegen/countries-graphqlschema.json&lt;/argument&gt;
+                                &lt;argument&gt;codegen/src/main/java&lt;/argument&gt;
+                                &lt;argument&gt;countries.builder&lt;/argument&gt;
+                                &lt;argument&gt;CountriesCg&lt;/argument&gt;
+                            &lt;/arguments&gt;
+                        &lt;/configuration&gt;
+                    &lt;/execution&gt;
+                    &lt;execution&gt;
+                        &lt;id&gt;generate-client&lt;/id&gt;
+                        &lt;configuration&gt;
+                            &lt;mainClass&gt;example.GenerateClient&lt;/mainClass&gt;
+                        &lt;/configuration&gt;
+                    &lt;/execution&gt;
+                &lt;/executions&gt;
+            &lt;/plugin&gt;
+        &lt;/plugins&gt;
+    &lt;/build&gt;
+&lt;/project&gt;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The file <code>app/pom.xml</code>. It has the client of SmallRye, and nothing from GraphQL Client Generator:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-xml" data-lang="xml">&lt;project xmlns="http://maven.apache.org/POM/4.0.0"&gt;
+    &lt;modelVersion&gt;4.0.0&lt;/modelVersion&gt;
+    &lt;parent&gt;
+        &lt;groupId&gt;example&lt;/groupId&gt;
+        &lt;artifactId&gt;countries&lt;/artifactId&gt;
+        &lt;version&gt;1.0&lt;/version&gt;
+    &lt;/parent&gt;
+    &lt;artifactId&gt;app&lt;/artifactId&gt;
+
+    &lt;properties&gt;
+        &lt;!-- The variables of the queries have the names of the parameters: $code, not $arg0 --&gt;
+        &lt;maven.compiler.parameters&gt;true&lt;/maven.compiler.parameters&gt;
+        &lt;smallrye.version&gt;2.18.6&lt;/smallrye.version&gt;
+    &lt;/properties&gt;
+
+    &lt;dependencies&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;io.smallrye&lt;/groupId&gt;
+            &lt;artifactId&gt;smallrye-graphql-client-implementation-vertx&lt;/artifactId&gt;
+            &lt;version&gt;${smallrye.version}&lt;/version&gt;
+        &lt;/dependency&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;io.smallrye&lt;/groupId&gt;
+            &lt;artifactId&gt;smallrye-graphql-api&lt;/artifactId&gt;
+            &lt;version&gt;${smallrye.version}&lt;/version&gt;
+        &lt;/dependency&gt;
+    &lt;/dependencies&gt;
+
+    &lt;build&gt;
+        &lt;plugins&gt;
+            &lt;plugin&gt;
+                &lt;groupId&gt;org.codehaus.mojo&lt;/groupId&gt;
+                &lt;artifactId&gt;exec-maven-plugin&lt;/artifactId&gt;
+                &lt;executions&gt;
+                    &lt;execution&gt;
+                        &lt;id&gt;run&lt;/id&gt;
+                        &lt;configuration&gt;
+                            &lt;mainClass&gt;example.Main&lt;/mainClass&gt;
+                        &lt;/configuration&gt;
+                    &lt;/execution&gt;
+                &lt;/executions&gt;
+            &lt;/plugin&gt;
+        &lt;/plugins&gt;
+    &lt;/build&gt;
+&lt;/project&gt;</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-1-gradle--panel" class="tabpanel" aria-labelledby="tabs-1-gradle">
+<div class="paragraph">
+<p>Install <a href="https://docs.gradle.org/current/userguide/installation.html">Gradle</a>, in a version which <a href="https://docs.gradle.org/current/userguide/compatibility.html">supports your version of Java</a>. Then create these files.</p>
+</div>
+<div class="paragraph">
+<p>The file <code>settings.gradle</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-groovy" data-lang="groovy">rootProject.name = 'countries'
+
+include('codegen')
+include('app')</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The file <code>codegen/build.gradle</code>. Its dependencies are the generators, and each <code>JavaExec</code> task is one step:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-groovy" data-lang="groovy">plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'fr.jmini.graphql-client-generator:graphql-builder-generator:1.0.0'
+    implementation 'fr.jmini.graphql-client-generator:graphql-client-generator:1.0.0'
+}
+
+tasks.register('downloadSchema', JavaExec) {
+    workingDir = rootDir
+    classpath = configurations.runtimeClasspath
+    mainClass = 'fr.jmini.gqlcg.schema.DownloadSchema'
+    args 'https://countries.trevorblades.com/', 'codegen/countries-graphqlschema.json'
+}
+
+tasks.register('generateBuilders', JavaExec) {
+    mustRunAfter 'downloadSchema'
+    workingDir = rootDir
+    classpath = configurations.runtimeClasspath
+    mainClass = 'fr.jmini.gqlcg.builder.GenerateBuilders'
+    args 'codegen/countries-graphqlschema.json', 'codegen/src/main/java', 'countries.builder', 'CountriesCg'
+}
+
+tasks.register('generateClient', JavaExec) {
+    workingDir = rootDir
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'example.GenerateClient'
+}
+
+compileJava {
+    mustRunAfter 'generateBuilders'
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The file <code>app/build.gradle</code>. It has the client of SmallRye, and nothing from GraphQL Client Generator:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-groovy" data-lang="groovy">plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+def smallryeVersion = '2.18.6'
+
+dependencies {
+    implementation "io.smallrye:smallrye-graphql-client-implementation-vertx:$smallryeVersion"
+    implementation "io.smallrye:smallrye-graphql-api:$smallryeVersion"
+}
+
+compileJava {
+    // The variables of the queries have the names of the parameters: $code, not $arg0
+    options.compilerArgs &lt;&lt; '-parameters'
+}
+
+tasks.register('run', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'example.Main'
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The commands of this guide use the Gradle wrapper, <code>gradlew</code>. This command creates it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">gradle wrapper</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="schema"><a class="anchor" href="#schema"></a>Get the schema</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A GraphQL server can describe itself: this is the <em>introspection</em>. <code>DownloadSchema</code> asks for it, and writes the answer in a file:</p>
+</div>
+<div id="tabs-2" class="openblock tabs is-sync is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-2-jbang" class="tab">
+<p>JBang</p>
+</li>
+<li id="tabs-2-maven" class="tab">
+<p>Maven</p>
+</li>
+<li id="tabs-2-gradle" class="tab">
+<p>Gradle</p>
+</li>
+</ul>
+</div>
+<div id="tabs-2-jbang--panel" class="tabpanel" aria-labelledby="tabs-2-jbang">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">jbang --main fr.jmini.gqlcg.schema.DownloadSchema \
+    fr.jmini.graphql-client-generator:graphql-schema-reader:1.0.0 \
+    https://countries.trevorblades.com/ codegen/countries-graphqlschema.json</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-2-maven--panel" class="tabpanel" aria-labelledby="tabs-2-maven">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">mvn -pl codegen exec:java@download-schema</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-2-gradle--panel" class="tabpanel" aria-labelledby="tabs-2-gradle">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">./gradlew :codegen:downloadSchema</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>You now have the file <code>countries-graphqlschema.json</code>. Commit it: the next steps do not need the server, and its history shows what changed on the server.</p>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+If your server needs a login, set the environment variable <code>GRAPHQL_AUTHORIZATION</code>. Its value is sent as header <code>Authorization</code>, for example <code>Bearer &lt;token&gt;</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="builders"><a class="anchor" href="#builders"></a>Generate the builders</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>GenerateBuilders</code> needs the schema, the source folder, a package, and the name of the class to start a query with:</p>
+</div>
+<div id="tabs-3" class="openblock tabs is-sync is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-3-jbang" class="tab">
+<p>JBang</p>
+</li>
+<li id="tabs-3-maven" class="tab">
+<p>Maven</p>
+</li>
+<li id="tabs-3-gradle" class="tab">
+<p>Gradle</p>
+</li>
+</ul>
+</div>
+<div id="tabs-3-jbang--panel" class="tabpanel" aria-labelledby="tabs-3-jbang">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">jbang --main fr.jmini.gqlcg.builder.GenerateBuilders \
+    fr.jmini.graphql-client-generator:graphql-builder-generator:1.0.0 \
+    codegen/countries-graphqlschema.json codegen/src/main/java \
+    countries.builder CountriesCg</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-3-maven--panel" class="tabpanel" aria-labelledby="tabs-3-maven">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">mvn -pl codegen exec:java@generate-builders</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-3-gradle--panel" class="tabpanel" aria-labelledby="tabs-3-gradle">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">./gradlew :codegen:generateBuilders</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>There is now a class for each type of the server in <code>countries.builder</code>, such as <code>CountryCgBuilder</code> and <code>LanguageCgBuilder</code>, with a method for each field.
+You do not need to read them: the completion of the IDE shows what is inside.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="queries"><a class="anchor" href="#queries"></a>Write the queries</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Create <code>codegen/src/main/java/example/CountriesQueries.java</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">package example;
+
+import countries.builder.CountriesCg;
+import fr.jmini.gqlcg.query.SelectedOperations;
+
+public class CountriesQueries {
+
+    public static SelectedOperations select() {
+        return new CountriesCg()
+                .query(q -&gt; q
+                        .continents(c -&gt; c
+                                .code()
+                                .name())
+                        .country(c -&gt; c
+                                .name()
+                                .capital()
+                                .continent(t -&gt; t
+                                        .code()
+                                        .name())
+                                .languages(l -&gt; l
+                                        .name())))
+                .build();
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Read it as the GraphQL query it describes:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>continents</code> and <code>country</code> are two queries of the server. Each one becomes a method of the client.</p>
+</li>
+<li>
+<p>A <em>simple field</em>, which has a value such as a text, is a method without parameter: <code>.name()</code>. A field which contains others has a block: <code>.languages(l -&gt; l.name())</code>.</p>
+</li>
+<li>
+<p><code>country</code> has a required argument, <code>code</code>. You do not write it: it becomes a parameter of the method.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Optional arguments, mutations, unions, names of the classes: see <a href="queries.html">Write queries</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="client"><a class="anchor" href="#client"></a>Generate the client</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A short program gives the schema and the queries to the generator. Create <code>codegen/src/main/java/example/GenerateClient.java</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">package example;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+import fr.jmini.gql.schema.model.Schema;
+import fr.jmini.gqlcg.client.SmallRyeClientGenerator;
+import fr.jmini.gqlcg.schema.Schemas;
+
+public class GenerateClient {
+
+    public static void main(String[] args) throws IOException {
+        Schema schema = Schemas.read(Path.of("codegen/countries-graphqlschema.json"));
+
+        SmallRyeClientGenerator generator = new SmallRyeClientGenerator(schema,
+                "countries.api", "CountriesClientApi", // the interface of the client
+                "countries.model"); // the package of the other classes
+
+        System.out.println(generator.generateTo(Path.of("app/src/main/java"), CountriesQueries.select()));
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Run it:</p>
+</div>
+<div id="tabs-4" class="openblock tabs is-sync is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-4-jbang" class="tab">
+<p>JBang</p>
+</li>
+<li id="tabs-4-maven" class="tab">
+<p>Maven</p>
+</li>
+<li id="tabs-4-gradle" class="tab">
+<p>Gradle</p>
+</li>
+</ul>
+</div>
+<div id="tabs-4-jbang--panel" class="tabpanel" aria-labelledby="tabs-4-jbang">
+<div class="paragraph">
+<p>Add these lines at the start of <code>GenerateClient.java</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">///usr/bin/env jbang "$0" "$@" ; exit $?
+//JAVA 17+
+//DEPS fr.jmini.graphql-client-generator:graphql-client-generator:1.0.0
+//SOURCES CountriesQueries.java
+//SOURCES ../countries/builder/?*.java</code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">jbang codegen/src/main/java/example/GenerateClient.java</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-4-maven--panel" class="tabpanel" aria-labelledby="tabs-4-maven">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">mvn -pl codegen compile exec:java@generate-client</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-4-gradle--panel" class="tabpanel" aria-labelledby="tabs-4-gradle">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">./gradlew :codegen:generateClient</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>It prints what changed, for example <code>4 files generated, 4 written, 0 deleted</code>.</p>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+The packages <code>countries.api</code> and <code>countries.model</code> are only for generated code. The generator deletes their other Java files, which come from a previous run.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The result is an interface, with one method for each query:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">package countries.api;
+
+import java.util.List;
+
+import org.eclipse.microprofile.graphql.Id;
+import org.eclipse.microprofile.graphql.Name;
+import org.eclipse.microprofile.graphql.NonNull;
+import org.eclipse.microprofile.graphql.Query;
+
+import countries.model.Continent;
+import countries.model.Country;
+import io.smallrye.graphql.client.typesafe.api.GraphQLClientApi;
+
+@GraphQLClientApi
+public interface CountriesClientApi {
+
+    @Query("continents")
+    List&lt;Continent&gt; continents();
+
+    @Query("country")
+    Country country(@Name("code") @NonNull @Id String code);
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>And a class for each type that you selected: <code>Continent</code>, <code>Country</code> and <code>Language</code>. <code>Continent</code> has a code and a name, since the queries ask for them.
+It has no <code>getCountries()</code>, although the server has this field: no query selects it.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="use-the-client"><a class="anchor" href="#use-the-client"></a>Use the client</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>SmallRye implements the interface. Create <code>app/src/main/java/example/Main.java</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">package example;
+
+import countries.api.CountriesClientApi;
+import countries.model.Continent;
+import countries.model.Country;
+import countries.model.Language;
+import io.smallrye.graphql.client.typesafe.api.TypesafeGraphQLClientBuilder;
+
+public class Main {
+
+    public static void main(String[] args) {
+        CountriesClientApi client = TypesafeGraphQLClientBuilder.newBuilder()
+                .endpoint("https://countries.trevorblades.com/")
+                .build(CountriesClientApi.class);
+
+        for (Continent continent : client.continents()) {
+            System.out.println(continent.getCode() + " " + continent.getName());
+        }
+
+        Country country = client.country("CH");
+        System.out.println(country.getCapital() + " is the capital of " + country.getName() + ", in " + country.getContinent()
+                .getName());
+        for (Language language : country.getLanguages()) {
+            System.out.println("- " + language.getName());
+        }
+        System.exit(0);
+    }
+}</code></pre>
+</div>
+</div>
+<div id="tabs-5" class="openblock tabs is-sync is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-5-jbang" class="tab">
+<p>JBang</p>
+</li>
+<li id="tabs-5-maven" class="tab">
+<p>Maven</p>
+</li>
+<li id="tabs-5-gradle" class="tab">
+<p>Gradle</p>
+</li>
+</ul>
+</div>
+<div id="tabs-5-jbang--panel" class="tabpanel" aria-labelledby="tabs-5-jbang">
+<div class="paragraph">
+<p>Add these lines at the start of <code>Main.java</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">///usr/bin/env jbang "$0" "$@" ; exit $?
+//JAVA 17+
+//COMPILE_OPTIONS -parameters
+//DEPS io.smallrye:smallrye-graphql-client-implementation-vertx:2.18.6
+//DEPS io.smallrye:smallrye-graphql-api:2.18.6
+//SOURCES ../countries/api/?*.java
+//SOURCES ../countries/model/?*.java</code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">jbang app/src/main/java/example/Main.java</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-5-maven--panel" class="tabpanel" aria-labelledby="tabs-5-maven">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">mvn -pl app compile exec:java@run</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-5-gradle--panel" class="tabpanel" aria-labelledby="tabs-5-gradle">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">./gradlew :app:run</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>AF Africa
+AN Antarctica
+AS Asia
+EU Europe
+NA North America
+OC Oceania
+SA South America
+Bern is the capital of Switzerland, in Europe
+- German
+- French
+- Italian</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The generated files are normal sources: commit them, as the rest of your code.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="when-something-changes"><a class="anchor" href="#when-something-changes"></a>When something changes</h2>
+<div class="sectionbody">
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 40%;">
+<col style="width: 60%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Change</th>
+<th class="tableblock halign-left valign-top">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">You need another field, or another query</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Change <code>CountriesQueries</code>, then <a href="#client">generate the client</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The server has a new version</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#schema">Get the schema</a>, <a href="#builders">generate the builders</a> and <a href="#client">generate the client</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>If the server removed a field that you use, <code>CountriesQueries</code> does not compile with the new builders: the error is in your query, at the line of this field.</p>
+</div>
+<div class="paragraph">
+<p>The generator of the client deletes the classes which are not needed any more. The one of the builders only prints their names, <code>Not generated any more, to delete: ..</code>: delete these files.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="next"><a class="anchor" href="#next"></a>Next</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><a href="queries.html">Write queries</a>: all that a query can have</p>
+</li>
+<li>
+<p><a href="outputs.html">Choose the client</a>: the options of this client, and the other ones</p>
+<div class="ulist">
+<ul>
+<li>
+<p>With <a href="outputs.html#type-safe-client">Quarkus</a>: the same client, which Quarkus injects</p>
+</li>
+<li>
+<p>With <a href="outputs.html#spring">Spring</a>: only the generator of the client is different</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><a href="case-study-gitlab.html">Case study: GitLab</a>: a large API, with the builders in a library shared by several projects</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+Version 1.0.0<br>
+Last updated 2026-12-31 08:24:10 +0100
+</div>
+</div>
+<script src="js/asciidoctor-tabs.js"></script>
+</div>
+  </div>
+</div>
+</body>
+</html>

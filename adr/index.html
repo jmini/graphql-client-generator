@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<title>Architecture decision records</title>
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/setup.js"></script><script defer src="../js/site.js"></script>
+<link rel="describedby" href="../llms.txt">
+</head>
+<body class="article"><div id="banner-container" class="container" role="banner">
+  <div id="banner" class="contained" role="banner">
+    <a id="site-title" href="../index.html">GraphQL Client Generator</a>
+    <button id="toggle-nav" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+<nav id="site-nav" aria-label="Site"><ul>
+<li><a href="../user-guide.html">User guide</a></li>
+<li><a href="../why-builders.html">Why builders</a></li>
+<li><details><summary>Reference</summary>
+<ul>
+<li><a href="../queries.html">Write queries</a></li>
+<li><a href="../outputs.html">Choose the client</a></li>
+</ul></details></li>
+<li><a href="../case-study-gitlab.html">Case study</a></li>
+<li><details><summary class="current">Project</summary>
+<ul>
+<li><a href="../architecture.html">Architecture</a></li>
+<li><a href="../adr/index.html" class="current" aria-current="page">Decisions</a></li>
+<li><a href="../build.html">Build and release</a></li>
+<li><a href="https://github.com/jmini/graphql-client-generator">GitHub</a></li>
+</ul></details></li>
+</ul></nav>
+    <div id="switch-theme">
+      <input type="checkbox" id="switch-theme-checkbox" />
+      <label for="switch-theme-checkbox">Dark Theme</label>
+    </div>
+  </div>
+</div>
+<div id="tocbar-container" class="container" role="navigation">
+  <div id="tocbar" class="contained" role="navigation">
+    <button id="toggle-toc"></button>
+  </div>
+</div>
+<div id="main-container" class="container">
+  <div id="main" class="contained">
+    <div id="doc" class="doc">
+<div id="header">
+<h1>Architecture decision records</h1>
+<div class="details">
+<span id="revnumber">version 1.0.0,</span>
+<span id="revdate">2026-12-31</span>
+</div>
+</div>
+<div id="content">
+<div class="paragraph">
+<p>GraphQL Client Generator generates Java clients for a GraphQL server, from queries which are written in Java: see the <a href="../index.html">home page</a>. These records say why it is built this way.</p>
+</div>
+<div class="paragraph">
+<p>One file per decision, in the format described in <a href="0001-record-architecture-decisions.html">ADR 1</a>.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 9.0909%;">
+<col style="width: 72.7272%;">
+<col style="width: 18.1819%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">#</th>
+<th class="tableblock halign-left valign-top">Decision</th>
+<th class="tableblock halign-left valign-top">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0001-record-architecture-decisions.html">1</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Record architecture decisions</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0002-semantic-versioning.html">2</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Semantic versioning</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0003-queries-with-generated-java-builders.html">3</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Write the queries with generated Java builders</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0004-metadata-with-a-prefix.html">4</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">What is not in the query starts with <code>$_</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0005-selected-fields-only.html">5</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A class has the selected fields only</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0006-numbered-names-and-shared-interfaces.html">6</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Number the classes, and share interfaces on request</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0007-types-without-selection-are-generated.html">7</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Generate the types of a union which are not selected</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0008-inputs-have-all-their-fields.html">8</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">An input object has all its fields, unless some are selected</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0009-correct-the-scalars-in-the-builders.html">9</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Correct the scalars of the schema in the builders</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0010-one-query-several-outputs.html">10</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">One query, several outputs</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0011-the-client-for-spring-is-a-class.html">11</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The client for Spring is a class</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0012-a-module-for-each-step.html">12</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A module for each step</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0013-generators-in-kotlin-with-genovify.html">13</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Write the generators in Kotlin, with Genovify</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="0014-generated-files-are-committed.html">14</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The generated files are committed, and updated by a test</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">accepted</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="footer">
+<div id="footer-text">
+Version 1.0.0<br>
+Last updated 2026-12-31 08:24:10 +0100
+</div>
+</div>
+</div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<meta name="description" content="The generated GraphQL clients: type-safe client for Quarkus and SmallRye, client for Spring, GraphQL documents, dynamic client.">
+<title>Choose the client</title>
+<link rel="stylesheet" href="css/site.css">
+<script src="js/setup.js"></script><script defer src="js/site.js"></script>
+<link rel="describedby" href="llms.txt">
+</head>
+<body class="article toc2 toc-left"><div id="banner-container" class="container" role="banner">
+  <div id="banner" class="contained" role="banner">
+    <a id="site-title" href="index.html">GraphQL Client Generator</a>
+    <button id="toggle-nav" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+<nav id="site-nav" aria-label="Site"><ul>
+<li><a href="user-guide.html">User guide</a></li>
+<li><a href="why-builders.html">Why builders</a></li>
+<li><details><summary class="current">Reference</summary>
+<ul>
+<li><a href="queries.html">Write queries</a></li>
+<li><a href="outputs.html" class="current" aria-current="page">Choose the client</a></li>
+</ul></details></li>
+<li><a href="case-study-gitlab.html">Case study</a></li>
+<li><details><summary>Project</summary>
+<ul>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="adr/index.html">Decisions</a></li>
+<li><a href="build.html">Build and release</a></li>
+<li><a href="https://github.com/jmini/graphql-client-generator">GitHub</a></li>
+</ul></details></li>
+</ul></nav>
+    <div id="switch-theme">
+      <input type="checkbox" id="switch-theme-checkbox" />
+      <label for="switch-theme-checkbox">Dark Theme</label>
+    </div>
+  </div>
+</div>
+<div id="tocbar-container" class="container" role="navigation">
+  <div id="tocbar" class="contained" role="navigation">
+    <button id="toggle-toc"></button>
+  </div>
+</div>
+<div id="main-container" class="container">
+  <div id="main" class="contained">
+    <div id="doc" class="doc">
+<div id="header">
+<h1>Choose the client</h1>
+<div class="details">
+<span id="revnumber">version 1.0.0,</span>
+<span id="revdate">2026-12-31</span>
+</div>
+<div id="toc" class="toc2">
+<div id="toctitle">Table of Contents</div>
+<span id="toc-page-title"><a href="#">Choose the client</a></span><ul class="sectlevel1">
+<li><a href="#type-safe-client">Type-safe client for Quarkus (SmallRye)</a>
+<ul class="sectlevel2">
+<li><a href="#configuration">Configuration</a>
+<ul class="sectlevel3">
+<li><a href="#address">The address of the server</a></li>
+<li><a href="#scalars">The Java types of the scalars</a></li>
+<li><a href="#deprecation">Deprecations</a></li>
+<li><a href="#names-of-the-variables">Names of the variables</a></li>
+</ul>
+</li>
+<li><a href="#interfaces-and-unions">Interfaces and unions</a></li>
+</ul>
+</li>
+<li><a href="#spring">Client for Spring</a></li>
+<li><a href="#documents">GraphQL documents</a>
+<ul class="sectlevel2">
+<li><a href="#variables">Try a query in an editor</a></li>
+</ul>
+</li>
+<li><a href="#dynamic-client">Dynamic client for Quarkus (SmallRye)</a></li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>You write your GraphQL queries in Java, with the <em>builders</em>: classes generated from the <em>schema</em> of the server, the description of its types and fields. A generator then writes the <em>client</em> for your queries: the code which your program calls.
+There are several generators, for the library which sends the queries in your program. This page helps to choose one, and is the reference of their options. To create a first project, read the <a href="user-guide.html">user guide</a>.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="overview-outputs.svg" alt="overview outputs" width="744" height="87">
+</div>
+</div>
+<div class="paragraph">
+<p>Yellow: what you write. Green: what is downloaded or generated. Red border: the subject of this page.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 30%;">
+<col style="width: 30%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Generator</th>
+<th class="tableblock halign-left valign-top">What it writes</th>
+<th class="tableblock halign-left valign-top">Choose it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SmallRyeClientGenerator</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#type-safe-client">Type-safe client for Quarkus (SmallRye)</a>: an interface and the classes of the responses</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">You use Quarkus, or a program without framework</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SpringClientGenerator</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#spring">Client for Spring</a>: a class with a method for each query, and the classes of the responses</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">You use Spring</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>DocumentGenerator</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#documents">GraphQL documents</a>: a file <code>.graphql</code> for each query, and its variables as JSON</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">You use another client or another language, or want to try the queries in an editor</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SmallRyeDynamicClientGenerator</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#dynamic-client">Dynamic client for Quarkus (SmallRye)</a>: a class with a method for each query, without classes for the responses</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">You use Quarkus, or a program without framework, and read the responses as JSON</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><em>Type-safe</em> means that the compiler knows the fields of the responses. The queries do not change with the generator.</p>
+</div>
+<div class="paragraph">
+<p>All the generators are used in the same way, in a small program which runs during the development:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">Schema schema = Schemas.read(Path.of("superheroes-graphqlschema.json")); <i class="conum" data-value="1"></i><b>(1)</b>
+SelectedOperations queries = SuperheroesQueries.select(); <i class="conum" data-value="2"></i><b>(2)</b>
+
+new SmallRyeClientGenerator(schema,
+        "superheroes.api", "SuperheroesClientApi", <i class="conum" data-value="3"></i><b>(3)</b>
+        "superheroes.model") <i class="conum" data-value="4"></i><b>(4)</b>
+        .generateTo(Path.of("src/main/java"), queries); <i class="conum" data-value="5"></i><b>(5)</b></code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>The schema of the server, <a href="user-guide.html#schema">downloaded in a file</a></td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>Your queries, <a href="queries.html">written with the builders</a></td>
+</tr>
+<tr>
+<td><i class="conum" data-value="3"></i><b>3</b></td>
+<td>The package and the name of the interface</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="4"></i><b>4</b></td>
+<td>The package of the classes for the responses. Both packages are only for generated code</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="5"></i><b>5</b></td>
+<td>Writes the client in a source folder</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p><code>generate(..)</code> returns the files. <code>SmallRyeClientGenerator</code> and <code>SpringClientGenerator</code> also have <code>generateTo(..)</code>, which writes them, and deletes the other Java files of the two packages.</p>
+</div>
+<div class="paragraph">
+<p>The examples of this page use a server with superheroes and their cities, as the page <a href="queries.html">Write queries</a>. The complete projects, one for Quarkus and one for Spring, use the server with the countries of the user guide.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="type-safe-client"><a class="anchor" href="#type-safe-client"></a>Type-safe client for Quarkus (SmallRye)</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><a href="https://quarkus.io">Quarkus</a> calls GraphQL servers with <a href="https://smallrye.io/smallrye-graphql/">SmallRye GraphQL</a>: its extension <a href="https://quarkus.io/guides/smallrye-graphql-client"><code>quarkus-smallrye-graphql-client</code></a> contains it. So the client for Quarkus is the one for SmallRye, and it also works without Quarkus.</p>
+</div>
+<div class="paragraph">
+<p>In Quarkus, inject the generated interface where you need it, here the one of the countries:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">@Inject
+CountriesClientApi client;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Your Quarkus application needs this dependency. With Maven, its version comes from the <code>quarkus-bom</code>, which a Quarkus project already has:</p>
+</div>
+<div id="tabs-1" class="openblock tabs is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-1-maven" class="tab">
+<p>Maven</p>
+</li>
+<li id="tabs-1-gradle" class="tab">
+<p>Gradle</p>
+</li>
+</ul>
+</div>
+<div id="tabs-1-maven--panel" class="tabpanel" aria-labelledby="tabs-1-maven">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-xml" data-lang="xml">&lt;dependencies&gt;
+    &lt;dependency&gt;
+        &lt;groupId&gt;io.quarkus&lt;/groupId&gt;
+        &lt;artifactId&gt;quarkus-smallrye-graphql-client&lt;/artifactId&gt;
+    &lt;/dependency&gt;
+&lt;/dependencies&gt;</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-1-gradle--panel" class="tabpanel" aria-labelledby="tabs-1-gradle">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-groovy" data-lang="groovy">dependencies {
+    implementation enforcedPlatform('io.quarkus.platform:quarkus-bom:3.40.2')
+    implementation 'io.quarkus:quarkus-smallrye-graphql-client'
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>The folder <a href="https://github.com/jmini/graphql-client-generator/tree/main/examples/countries-quarkus"><code>examples/countries-quarkus</code></a> is a complete project, for Maven and Gradle: the one of the <a href="user-guide.html">user guide</a>, as a Quarkus application, with the plugin of Quarkus in the build. The generated files are in it. To start it, run in this folder:</p>
+</div>
+<div id="tabs-2" class="openblock tabs is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-2-maven" class="tab">
+<p>Maven</p>
+</li>
+<li id="tabs-2-gradle" class="tab">
+<p>Gradle</p>
+</li>
+</ul>
+</div>
+<div id="tabs-2-maven--panel" class="tabpanel" aria-labelledby="tabs-2-maven">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">mvn -pl app package
+java -jar app/target/quarkus-app/quarkus-run.jar</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-2-gradle--panel" class="tabpanel" aria-labelledby="tabs-2-gradle">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">gradle :app:quarkusRun</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="configuration"><a class="anchor" href="#configuration"></a>Configuration</h3>
+<div class="paragraph">
+<p><code>SmallRyeClientGenerator</code> has optional parameters:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">new SmallRyeClientGenerator(schema,
+        "superheroes.api", "SuperheroesClientApi", "superheroes.model",
+        "superheroes", <i class="conum" data-value="1"></i><b>(1)</b>
+        Map.of("DateTime", "java.time.OffsetDateTime"), <i class="conum" data-value="2"></i><b>(2)</b>
+        reason -&gt; !reason.startsWith("Preview")); <i class="conum" data-value="3"></i><b>(3)</b></code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>The name of the client in the configuration, see <a href="#address">The address of the server</a></td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>The Java classes for the <em>scalars</em> of the server, its types of simple values. See <a href="#scalars">The Java types of the scalars</a></td>
+</tr>
+<tr>
+<td><i class="conum" data-value="3"></i><b>3</b></td>
+<td>What is really deprecated, see <a href="#deprecation">Deprecations</a></td>
+</tr>
+</table>
+</div>
+<div class="sect3">
+<h4 id="address"><a class="anchor" href="#address"></a>The address of the server</h4>
+<div class="paragraph">
+<p>The address is in the configuration, under the name of the client. Quarkus has its own keys:</p>
+</div>
+<div id="tabs-3" class="openblock tabs is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-3-quarkus" class="tab">
+<p>Quarkus</p>
+</li>
+<li id="tabs-3-smallrye-without-quarkus" class="tab">
+<p>SmallRye without Quarkus</p>
+</li>
+</ul>
+</div>
+<div id="tabs-3-quarkus--panel" class="tabpanel" aria-labelledby="tabs-3-quarkus">
+<div class="listingblock">
+<div class="title">application.properties</div>
+<div class="content">
+<pre class="highlight"><code class="language-properties" data-lang="properties">quarkus.smallrye-graphql-client.superheroes.url=http://localhost:8080/graphql</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-3-smallrye-without-quarkus--panel" class="tabpanel" aria-labelledby="tabs-3-smallrye-without-quarkus">
+<div class="listingblock">
+<div class="title">META-INF/microprofile-config.properties</div>
+<div class="content">
+<pre class="highlight"><code class="language-properties" data-lang="properties">superheroes/mp-graphql/url=http://localhost:8080/graphql</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>Without a name in the generator, Quarkus uses the full name of the interface: <code>quarkus.smallrye-graphql-client."superheroes.api.SuperheroesClientApi".url</code>.</p>
+</div>
+<div class="paragraph">
+<p>Without Quarkus, the program can also give the address, with <code>endpoint(..)</code>, as the <a href="user-guide.html#use-the-client">user guide</a> does.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="scalars"><a class="anchor" href="#scalars"></a>The Java types of the scalars</h4>
+<div class="paragraph">
+<p>The Java class needs a static method <code>parse</code>, <code>of</code> or <code>valueOf</code> with a text, and its <code>toString()</code> must give this text again. For a scalar which is not in the map, a small class is generated.</p>
+</div>
+<div class="paragraph">
+<p>SmallRye derives the type of a variable from the Java class: a mapping which gives the wrong type for an argument is an error of the generator.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="deprecation"><a class="anchor" href="#deprecation"></a>Deprecations</h4>
+<div class="paragraph">
+<p>What the schema marks as deprecated is <code>@Deprecated</code> in the builders and in the client, with the reason in the Javadoc. Some servers use this mark for something else, for example a field in preview.
+The last parameter of the generator decides from the reason. If it returns <code>false</code>, the code has neither <code>@Deprecated</code> nor <code>@deprecated</code>. The description stays, and <code>$_addAllFields()</code> still leaves the field out.</p>
+</div>
+<div class="paragraph">
+<p><code>BuilderGenerator</code>, which writes the builders, has the same last parameter. The program <code>GenerateBuilders</code> of the user guide does not have it: <a href="case-study-gitlab.html#generate-in-a-test">the case study</a> calls <code>BuilderGenerator</code>.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="names-of-the-variables"><a class="anchor" href="#names-of-the-variables"></a>Names of the variables</h4>
+<div class="paragraph">
+<p>Compile the generated interface with the option <code>-parameters</code>, as the user guide does: <code>options.compilerArgs &lt;&lt; '-parameters'</code> with Gradle, the property <code>maven.compiler.parameters</code> with Maven. SmallRye uses the names of the parameters for the variables of the query. Without the option, the query works too, but it has <code>$arg0</code> and not <code>$code</code>: it is harder to read in the logs of the server.</p>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="interfaces-and-unions"><a class="anchor" href="#interfaces-and-unions"></a>Interfaces and unions</h3>
+<div class="paragraph">
+<p>A query can select the fields of some types only of an interface or a union. The other types are empty nested classes: the client of SmallRye fails when it does not know the type of a value.
+A type added later on the server is not known either: generate the builders and the client again.
+See <a href="https://github.com/smallrye/smallrye-graphql/issues/2224">smallrye-graphql#2224</a>.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="spring"><a class="anchor" href="#spring"></a>Client for Spring</h2>
+<div class="sectionbody">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">new SpringClientGenerator(schema,
+        "superheroes.api", "SuperheroesClient", "superheroes.model")
+        .generateTo(Path.of("src/main/java"), SuperheroesQueries.select());</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The result is a class on top of the <code>GraphQlClient</code> of <a href="https://docs.spring.io/spring-graphql/reference/client.html">Spring for GraphQL</a>. It has the same methods as the <a href="#type-safe-client">Type-safe client for Quarkus (SmallRye)</a>, and its queries are constants. Here <code>url</code> is the address of the server:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">SuperheroesClient superheroes = new SuperheroesClient(HttpSyncGraphQlClient.create(RestClient.create(url)));
+
+Superhero batman = superheroes.superhero(1);</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>In an application with Spring Boot, create it as a bean, here for the client of the countries. The address, the authentication and the timeouts are the ones of the <code>RestClient</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">@Configuration
+public class CountriesConfiguration {
+
+    @Bean
+    CountriesClient countriesClient(RestClient.Builder builder, @Value("${countries.url}") String url) {
+        RestClient restClient = builder.baseUrl(url)
+                .build();
+        return new CountriesClient(HttpSyncGraphQlClient.create(restClient));
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The property <code>countries.url</code> is in the <code>application.properties</code> of the application. It needs these dependencies, with the versions of Spring Boot 4:</p>
+</div>
+<div id="tabs-4" class="openblock tabs is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-4-maven" class="tab">
+<p>Maven</p>
+</li>
+<li id="tabs-4-gradle" class="tab">
+<p>Gradle</p>
+</li>
+</ul>
+</div>
+<div id="tabs-4-maven--panel" class="tabpanel" aria-labelledby="tabs-4-maven">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-xml" data-lang="xml">&lt;dependencies&gt;
+    &lt;dependency&gt;
+        &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+        &lt;artifactId&gt;spring-boot-starter-restclient&lt;/artifactId&gt;
+    &lt;/dependency&gt;
+    &lt;dependency&gt;
+        &lt;groupId&gt;org.springframework.graphql&lt;/groupId&gt;
+        &lt;artifactId&gt;spring-graphql&lt;/artifactId&gt;
+    &lt;/dependency&gt;
+&lt;/dependencies&gt;</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-4-gradle--panel" class="tabpanel" aria-labelledby="tabs-4-gradle">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-groovy" data-lang="groovy">dependencies {
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    implementation 'org.springframework.boot:spring-boot-starter-restclient'
+    implementation 'org.springframework.graphql:spring-graphql'
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>The folder <a href="https://github.com/jmini/graphql-client-generator/tree/main/examples/countries-spring"><code>examples/countries-spring</code></a> is a complete project with Spring Boot 4, for Maven and Gradle: the one of the <a href="user-guide.html">user guide</a>, with this client. The generated files are in it. The plugin of Spring Boot needs Gradle 8.14 or later. To start it, run in this folder:</p>
+</div>
+<div id="tabs-5" class="openblock tabs is-loading">
+<div class="content">
+<div class="ulist tablist">
+<ul>
+<li id="tabs-5-maven" class="tab">
+<p>Maven</p>
+</li>
+<li id="tabs-5-gradle" class="tab">
+<p>Gradle</p>
+</li>
+</ul>
+</div>
+<div id="tabs-5-maven--panel" class="tabpanel" aria-labelledby="tabs-5-maven">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">mvn -pl app compile spring-boot:run</code></pre>
+</div>
+</div>
+</div>
+<div id="tabs-5-gradle--panel" class="tabpanel" aria-labelledby="tabs-5-gradle">
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-shell" data-lang="shell">gradle :app:bootRun</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>What to know about this client:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>With Spring Boot 3, the starter with <code>RestClient</code> is <code>spring-boot-starter-web</code>.</p>
+</li>
+<li>
+<p>The same generated code works with Spring Boot 3 and 4: the classes only have the annotations which Jackson 2 and Jackson 3 share. The settings of Jackson in the application, such as a naming strategy, do not change them.</p>
+</li>
+<li>
+<p>An error of the server is a <code>FieldAccessException</code>, with the errors of the response. A <code>null</code> without error stays <code>null</code>, but a method which returns a list gives an empty list, as Spring does. A list inside an object, or a list of lists, stays <code>null</code>.</p>
+</li>
+<li>
+<p>The client is a class, not an interface: there is nothing to implement. In a test, Mockito can replace it.</p>
+</li>
+<li>
+<p>An optional argument which is <code>null</code> is not sent. For the fields of an input object, see the hint <code>nullable()</code> in <a href="queries.html#hints">Write queries</a>.</p>
+</li>
+<li>
+<p>After the package of the classes, the generator has two optional parameters: the Java types of the scalars, which Jackson must know, and <a href="#deprecation">the deprecations</a>. There is no name for the configuration.</p>
+</li>
+<li>
+<p>The methods wait for the response. There is nothing for <code>Mono</code> and for the subscriptions.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Spring also names <a href="https://netflix.github.io/dgs/generating-code-from-schema/">DGS Codegen</a> to generate code. <a href="why-builders.html">Why builders</a> compares the two.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="documents"><a class="anchor" href="#documents"></a>GraphQL documents</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>In GraphQL, a <em>document</em> is the text of a query. <code>schema</code> is the one of the first example of this page:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">for (SourceFile file : new DocumentGenerator(schema).generate(SuperheroesQueries.select())) {
+    file.writeTo(Path.of("src/main/resources"));
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Each query is a file in the folder <code>graphql-documents</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-graphql" data-lang="graphql">query superheroesWithPowers {
+    superheroesWithPowers: allSuperheroes {
+        name
+        powers: abilities {
+            __typename
+            ... on Superpower {
+                name
+            }
+        }
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A client reads the file and sends it with the variables. The classes of the responses are yours. For example, <a href="https://docs.spring.io/spring-graphql/reference/client.html">Spring for GraphQL</a> finds the files by name:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">client.documentName("superhero").variable("heroId", 1).retrieveSync("superhero").toEntity(Superhero.class);</code></pre>
+</div>
+</div>
+<div class="sect2">
+<h3 id="variables"><a class="anchor" href="#variables"></a>Try a query in an editor</h3>
+<div class="paragraph">
+<p>An editor such as <a href="https://github.com/graphql/graphiql">GraphiQL</a> needs the variables of the query as JSON. <code>generateVariables(..)</code> writes a file <code>&lt;name&gt;.variables.json</code> for each query. It is a file to fill in, so write it outside of your program:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">DocumentGenerator generator = new DocumentGenerator(schema);
+for (SourceFile file : generator.generateVariables(SuperheroesQueries.select())) {
+    file.writeTo(Path.of("build"));
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>For the mutation <code>createSuperhero</code>, the file <code>createSuperhero.variables.json</code> is:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-json" data-lang="json">{
+    "superhero": {
+        "city": "&lt;CityInput&gt;",
+        "gender": "&lt;Gender&gt;",
+        "name": "&lt;String&gt;"
+    }
+}</code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Each value is the type in the schema. Replace it, or remove the line if the variable is optional: the type of a required one ends with <code>!</code>.</p>
+</li>
+<li>
+<p>A list or an object does not show if it is required: look at the first line of the query, or at the schema.</p>
+</li>
+<li>
+<p>A default value is written after the type: <code>&lt;Int = 10&gt;</code>.</p>
+</li>
+<li>
+<p>An optional object inside another one is only its type, except if you selected its fields in the query.</p>
+</li>
+<li>
+<p>A query without variable has no file.</p>
+</li>
+</ul>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+Do not send a mutation before all the values are replaced or removed: the server accepts <code>&lt;String&gt;</code> as a text.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The headers are not generated: they depend on the server, not on the query. Many servers need this one, in the tab for the headers of the editor:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-json" data-lang="json">{ "Authorization": "Bearer &lt;token&gt;" }</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="dynamic-client"><a class="anchor" href="#dynamic-client"></a>Dynamic client for Quarkus (SmallRye)</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The <em>dynamic client</em> of SmallRye sends the text of a query, and returns JSON. The generated class has a method for each query, with its text and its parameters, and no classes for the responses:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">new SmallRyeDynamicClientGenerator(schema, "superheroes", "SuperheroesDynamicClient")
+        .generate(SuperheroesQueries.select())
+        .writeTo(Path.of("src/main/java"));</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>An <em>input object</em>, an object which is sent as an argument, is a map. The response is read by name. Here <code>url</code> is the address of the server, and <code>city</code> and <code>createSuperhero</code> are two of the queries:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">try (DynamicGraphQLClient dynamicClient = DynamicGraphQLClientBuilder.newBuilder()
+        .url(url)
+        .build()) {
+    SuperheroesDynamicClient superheroes = new SuperheroesDynamicClient(dynamicClient);
+
+    Response city = superheroes.city(1);
+    String name = city.getData()
+            .getJsonObject("city")
+            .getString("name");
+
+    Response robin = superheroes.createSuperhero(Map.of("name", "Robin"));
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+Version 1.0.0<br>
+Last updated 2026-12-31 08:24:10 +0100
+</div>
+</div>
+<script src="js/asciidoctor-tabs.js"></script>
+</div>
+  </div>
+</div>
+</body>
+</html>

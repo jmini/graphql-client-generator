@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<title>Why builders</title>
+<link rel="stylesheet" href="css/site.css">
+<script src="js/setup.js"></script><script defer src="js/site.js"></script>
+<link rel="describedby" href="llms.txt">
+</head>
+<body class="article toc2 toc-left"><div id="banner-container" class="container" role="banner">
+  <div id="banner" class="contained" role="banner">
+    <a id="site-title" href="index.html">GraphQL Client Generator</a>
+    <button id="toggle-nav" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+<nav id="site-nav" aria-label="Site"><ul>
+<li><a href="user-guide.html">User guide</a></li>
+<li><a href="why-builders.html" class="current" aria-current="page">Why builders</a></li>
+<li><details><summary>Reference</summary>
+<ul>
+<li><a href="queries.html">Write queries</a></li>
+<li><a href="outputs.html">Choose the client</a></li>
+</ul></details></li>
+<li><a href="case-study-gitlab.html">Case study</a></li>
+<li><details><summary>Project</summary>
+<ul>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="adr/index.html">Decisions</a></li>
+<li><a href="build.html">Build and release</a></li>
+<li><a href="https://github.com/jmini/graphql-client-generator">GitHub</a></li>
+</ul></details></li>
+</ul></nav>
+    <div id="switch-theme">
+      <input type="checkbox" id="switch-theme-checkbox" />
+      <label for="switch-theme-checkbox">Dark Theme</label>
+    </div>
+  </div>
+</div>
+<div id="tocbar-container" class="container" role="navigation">
+  <div id="tocbar" class="contained" role="navigation">
+    <button id="toggle-toc"></button>
+  </div>
+</div>
+<div id="main-container" class="container">
+  <div id="main" class="contained">
+    <div id="doc" class="doc">
+<div id="header">
+<h1>Why builders</h1>
+<div class="details">
+<span id="revnumber">version 1.0.0,</span>
+<span id="revdate">2026-12-31</span>
+</div>
+<div id="toc" class="toc2">
+<div id="toctitle">Table of Contents</div>
+<span id="toc-page-title"><a href="#">Why builders</a></span><ul class="sectlevel1">
+<li><a href="#four-ways-to-a-java-client">Four ways to a Java client</a></li>
+<li><a href="#what-the-builders-bring">What the builders bring</a>
+<ul class="sectlevel2">
+<li><a href="#a-place-for-what-graphql-can-not-say">A place for what GraphQL can not say</a></li>
+<li><a href="#the-compiler-knows-the-schema">The compiler knows the schema</a></li>
+<li><a href="#the-help-of-the-ide-without-a-plugin">The help of the IDE, without a plugin</a></li>
+<li><a href="#queries-are-values">Queries are values</a></li>
+<li><a href="#one-query-several-clients">One query, several clients</a></li>
+<li><a href="#only-for-the-development">Only for the development</a></li>
+</ul>
+</li>
+<li><a href="#objections">Objections</a></li>
+<li><a href="#when-to-choose-something-else">When to choose something else</a></li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>To call a GraphQL server from Java, you need classes for the responses. This page compares the ways to have them, says why GraphQL Client Generator uses <em>builders</em>, and when something else is better.</p>
+</div>
+<div class="paragraph">
+<p>A builder is a Java class for a type of the server, with a method for each of its fields. You write your queries with the builders. This one asks for the name of a country and the names of its languages:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">new CountriesCg()
+        .query(q -&gt; q
+                .country(c -&gt; c
+                        .name()
+                        .languages(l -&gt; l.name())))
+        .build();</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The builders are generated from the schema of the server, and the client is generated from the queries:</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="overview-why-builders.svg" alt="overview why builders" width="744" height="87">
+</div>
+</div>
+<div class="paragraph">
+<p>Yellow: what you write. Green: what is downloaded or generated. Red border: the subject of this page.</p>
+</div>
+<div class="paragraph">
+<p>To see it in a complete project, read the <a href="user-guide.html">user guide</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="four-ways-to-a-java-client"><a class="anchor" href="#four-ways-to-a-java-client"></a>Four ways to a Java client</h2>
+<div class="sectionbody">
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Start from</th>
+<th class="tableblock halign-left valign-top">You write</th>
+<th class="tableblock halign-left valign-top">You get</th>
+<th class="tableblock halign-left valign-top">Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Nothing</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The queries and the classes</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">What you wrote. A mistake is found when the program runs</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://quarkus.io/guides/smallrye-graphql-client">SmallRye GraphQL client</a> (Quarkus), alone</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The schema</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The query, at each call</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">One class for each type of the server. A field which is not in the query is <code>null</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://netflix.github.io/dgs/generating-code-from-schema/">DGS Codegen</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The queries, as text</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Files with GraphQL</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Classes with the fields of each query</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://www.apollographql.com/docs/kotlin">Apollo Kotlin</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>The queries, in Java</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Java, with the builders</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Classes with the fields of each query, and a method for each query</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">GraphQL Client Generator</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The last two start from the query. This is the important choice: only the query knows which fields the response has. With one class for each type, a <code>null</code> has two meanings, "the server has no value"
+and "the query did not ask", and the code which reads it can not see the difference.</p>
+</div>
+<div class="paragraph">
+<p>The rest of this page is about the last choice: why Java, and not text?</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="what-the-builders-bring"><a class="anchor" href="#what-the-builders-bring"></a>What the builders bring</h2>
+<div class="sectionbody">
+<div class="sect2">
+<h3 id="a-place-for-what-graphql-can-not-say"><a class="anchor" href="#a-place-for-what-graphql-can-not-say"></a>A place for what GraphQL can not say</h3>
+<div class="paragraph">
+<p>A query says which data you want. It does not say how the Java code should look: the name of a class, the Javadoc of a method, the interface which two classes share, the real type of a scalar.
+This is the main reason for the builders. In Java, you say it with a <em>hint</em>, next to the field it is about. Here, for a server which has a library with books, the hints give a name and a Javadoc to the method, and a name and an interface to the class:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">.library(l -&gt; l.name()
+        .$_hints(h -&gt; h
+                .alias("findName")
+                .description("Finds only the name of the library.")
+                .className("LibraryName")
+                .interfaceName("HasName")))</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A text needs a second language for it: directives, comments, or a configuration file which refers to the query from outside. SmallRye has an experimental generator which starts from a text, and its
+<a href="https://github.com/smallrye/smallrye-graphql/tree/main/client/generator">documentation</a> names this limit: the nested types need explicit names, and the syntax of GraphQL has no place for them.</p>
+</div>
+<div class="paragraph">
+<p>So you design the client, not only its queries. The next examples use a server with superheroes and their cities. These two queries select different fields, so they give two classes. Both classes are a <code>City</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">.city(c -&gt; c.name()
+        .$_hints(h -&gt; h.className("SimpleCity")
+                .interfaceName("City")))
+.allCities(c -&gt; c.name()
+        .superheroes(s -&gt; s.name())
+        .$_hints(h -&gt; h.className("CityWithResidents")
+                .interfaceName("City")))</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The interface <code>City</code> is generated, with the fields that both have. So a method can accept both classes:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">void print(City city) {
+    System.out.println(city.getName());
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>And a list can contain both. Each object keeps its own data, here the superheroes of a <code>CityWithResidents</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">List&lt;CityWithResidents&gt; all = client.allCities();
+SimpleCity one = client.city(1);
+
+List&lt;City&gt; cities = new ArrayList&lt;&gt;(all);
+cities.add(one);
+cities.forEach(this::print);</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>GraphQL has fragments to share fields between queries, but no words to say that two results are both a city.</p>
+</div>
+<div class="paragraph">
+<p>See <a href="queries.html#hints">all the hints</a>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="the-compiler-knows-the-schema"><a class="anchor" href="#the-compiler-knows-the-schema"></a>The compiler knows the schema</h3>
+<div class="paragraph">
+<p>When the server changes, generate the builders again from its new schema. The compiler, and not a user, finds what is broken:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 44.4444%;">
+<col style="width: 55.5556%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Change of the server</th>
+<th class="tableblock halign-left valign-top">What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A field or an argument of a query is removed or renamed</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The query does not compile</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A field gets a content, or loses it</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The query does not compile</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The type of a field changes, for example from <code>Int</code> to <code>String</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The query compiles. The generated getter has another type, and the program which uses it does not compile</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A new argument is required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The generated method has one more parameter, and the program which calls it does not compile</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A field is deprecated</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The method of the builder is <code>@Deprecated</code>: the IDE and the compiler show it, before the field is removed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A field can now be <code>null</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Nothing</strong>. The generated code does not contain this information for a response</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The generated client is Java code in your repository: the diff shows the effect of a new schema.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="the-help-of-the-ide-without-a-plugin"><a class="anchor" href="#the-help-of-the-ide-without-a-plugin"></a>The help of the IDE, without a plugin</h3>
+<div class="ulist">
+<ul>
+<li>
+<p>The completion proposes the fields of the type, with the description of the schema as Javadoc, as an editor such as GraphiQL does in the browser.</p>
+</li>
+<li>
+<p>"Find usages" on a method of a builder gives all the queries which use a field of the server.</p>
+</li>
+<li>
+<p>It works in each Java IDE, and in a script run with JBang.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="queries-are-values"><a class="anchor" href="#queries-are-values"></a>Queries are values</h3>
+<div class="paragraph">
+<p>A selection is an object: put it in a constant and use it several times, or create it in a method. GraphQL has fragments to share fields, but a method can have parameters. <code>BookCgBuilder</code> is the builder for the type <code>Book</code> of the server with the library:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">private static BookCgBuilder book(boolean withAuthor) {
+    BookCgBuilder book = new BookCgBuilder().id()
+            .title();
+    return withAuthor ? book.author(a -&gt; a.name()) : book;
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The same goes for the hints: one method can apply the conventions of your project to the results of all the mutations.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="one-query-several-clients"><a class="anchor" href="#one-query-several-clients"></a>One query, several clients</h3>
+<div class="paragraph">
+<p>The query does not depend on the library which sends it. The same Java code gives a client for Quarkus, a client for Spring, or the documents for another library: see <a href="outputs.html">Choose the client</a>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="only-for-the-development"><a class="anchor" href="#only-for-the-development"></a>Only for the development</h3>
+<div class="paragraph">
+<p>The builders and the queries are not in your program. It contains the generated classes, which are simple and can be read and debugged, and nothing builds a query when it runs.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="objections"><a class="anchor" href="#objections"></a>Objections</h2>
+<div class="sectionbody">
+<div class="dlist">
+<dl>
+<dt class="hdlist1">"With text, the tools check the query against the schema too."</dt>
+<dd>
+<p>True. Apollo <a href="https://www.apollographql.com/docs/kotlin">validates the operations</a> when it generates the code, and there are plugins for the completion in the IDE. If you start from text with such a tool, a removed field is found too.
+The builders do it with the compiler only, but this alone is not a reason to choose them. The hints and the reuse are.</p>
+</dd>
+<dt class="hdlist1">"Everybody knows GraphQL, nobody knows your builders."</dt>
+<dd>
+<p>True as well. The query has the same shape, with the names of the server, but you can not paste it from GraphiQL: you have to translate it. In the other direction, <a href="outputs.html#documents"><code>DocumentGenerator</code></a> writes the text of your queries and their variables, to try them in such an editor.</p>
+</dd>
+<dt class="hdlist1">"There are two generators to run."</dt>
+<dd>
+<p>Yes, one for the builders and one for the client, and this is the price. The builders change only with the schema, and for a public API they can be a library that others use: see <a href="case-study-gitlab.html">the case study</a>.</p>
+</dd>
+<dt class="hdlist1">"A big API gives thousands of classes."</dt>
+<dd>
+<p>Yes: more than 3000 for GitLab. They are compiled once, in their own module or library, and are not in your program.</p>
+</dd>
+</dl>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="when-to-choose-something-else"><a class="anchor" href="#when-to-choose-something-else"></a>When to choose something else</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><strong>One short query which never changes</strong>: write its classes by hand.</p>
+</li>
+<li>
+<p><strong>The program chooses the fields when it runs</strong>: use the <a href="https://smallrye.io/smallrye-graphql/">dynamic client of SmallRye</a>, which sends any text and returns JSON, or a tool with builders in the program such as DGS Codegen.</p>
+</li>
+<li>
+<p><strong>Your team writes and shares the queries as GraphQL files</strong>, for example with a web application: use a generator which starts from these files.</p>
+</li>
+<li>
+<p><strong>An app for Android, or for several platforms with Kotlin</strong>: use Apollo Kotlin. It is a generator and also the library which sends the queries, with a cache for the app.
+GraphQL Client Generator has no library of its own: it generates code for the one that you already use, and today this code is Java.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+Version 1.0.0<br>
+Last updated 2026-12-31 08:24:10 +0100
+</div>
+</div>
+</div>
+  </div>
+</div>
+</body>
+</html>

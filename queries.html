@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<title>Write queries</title>
+<link rel="stylesheet" href="css/site.css">
+<script src="js/setup.js"></script><script defer src="js/site.js"></script>
+<link rel="describedby" href="llms.txt">
+</head>
+<body class="article toc2 toc-left"><div id="banner-container" class="container" role="banner">
+  <div id="banner" class="contained" role="banner">
+    <a id="site-title" href="index.html">GraphQL Client Generator</a>
+    <button id="toggle-nav" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+<nav id="site-nav" aria-label="Site"><ul>
+<li><a href="user-guide.html">User guide</a></li>
+<li><a href="why-builders.html">Why builders</a></li>
+<li><details><summary class="current">Reference</summary>
+<ul>
+<li><a href="queries.html" class="current" aria-current="page">Write queries</a></li>
+<li><a href="outputs.html">Choose the client</a></li>
+</ul></details></li>
+<li><a href="case-study-gitlab.html">Case study</a></li>
+<li><details><summary>Project</summary>
+<ul>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="adr/index.html">Decisions</a></li>
+<li><a href="build.html">Build and release</a></li>
+<li><a href="https://github.com/jmini/graphql-client-generator">GitHub</a></li>
+</ul></details></li>
+</ul></nav>
+    <div id="switch-theme">
+      <input type="checkbox" id="switch-theme-checkbox" />
+      <label for="switch-theme-checkbox">Dark Theme</label>
+    </div>
+  </div>
+</div>
+<div id="tocbar-container" class="container" role="navigation">
+  <div id="tocbar" class="contained" role="navigation">
+    <button id="toggle-toc"></button>
+  </div>
+</div>
+<div id="main-container" class="container">
+  <div id="main" class="contained">
+    <div id="doc" class="doc">
+<div id="header">
+<h1>Write queries</h1>
+<div class="details">
+<span id="revnumber">version 1.0.0,</span>
+<span id="revdate">2026-12-31</span>
+</div>
+<div id="toc" class="toc2">
+<div id="toctitle">Table of Contents</div>
+<span id="toc-page-title"><a href="#">Write queries</a></span><ul class="sectlevel1">
+<li><a href="#fields">Fields</a></li>
+<li><a href="#queries-and-mutations">Queries and mutations</a></li>
+<li><a href="#names-of-the-classes">Names of the classes</a></li>
+<li><a href="#use-a-selection-several-times">Use a selection several times</a></li>
+<li><a href="#arguments">Arguments</a></li>
+<li><a href="#input-objects">Input objects</a></li>
+<li><a href="#shared-interfaces">Shared interfaces</a></li>
+<li><a href="#descriptions">Javadoc</a></li>
+<li><a href="#hints">All the hints</a></li>
+<li><a href="#limits">Limits</a></li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>You write your GraphQL queries in Java, with the <em>builders</em>: classes generated from the <em>schema</em> of the server, the description of its types, with a method for each field. The <em>client</em> is then generated from your queries: a method for each query, and classes for the responses.
+This page is the reference of what you can write, and of its effect on the client. To create a first project, read the <a href="user-guide.html">user guide</a>.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="overview-queries.svg" alt="overview queries" width="744" height="87">
+</div>
+</div>
+<div class="paragraph">
+<p>Yellow: what you write. Green: what is downloaded or generated. Red border: the subject of this page.</p>
+</div>
+<div class="paragraph">
+<p>For example, this query asks for the name of each city:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">SelectedOperations queries = new SuperheroesCg() <i class="conum" data-value="1"></i><b>(1)</b>
+        .query(q -&gt; q
+                .allCities(c -&gt; c
+                        .name()))
+        .build(); <i class="conum" data-value="2"></i><b>(2)</b></code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>The builder to start with. Its name was chosen when the builders were generated</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>The description of all your queries, for the <a href="outputs.html">generator of the client</a></td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>In GraphQL, it is <code>{ allCities { name } }</code>. The client has a method <code>List&lt;City&gt; allCities()</code>, and a class <code>City</code> with a <code>getName()</code>.</p>
+</div>
+<div class="paragraph">
+<p>The words of this page:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The <em>selection</em> of a type is the list of its fields that you choose, here <code>name</code> for a city.</p>
+</li>
+<li>
+<p>An <em>operation</em> is a query or a mutation: one request to the server, and one method of the client.</p>
+</li>
+<li>
+<p>A <em>hint</em> says what a query can not say, such as the name of a Java class. It is given with <code>$_hints(..)</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The examples use two servers:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="https://github.com/jmini/quarkus-graphql-superheroes">Superheroes and their cities</a>. The ability of a hero is an <code>Attribute</code> or a <code>Superpower</code>: in GraphQL, this is a <em>union</em>.</p>
+</li>
+<li>
+<p>A library. Its field <code>books</code> returns a page of books, which are in the field <code>nodes</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>A name which starts with <code>$_</code> is for the generator. All the others are the ones of the server. Only a name which Java does not allow for a method gets an underscore at the end: <code>class_()</code>, <code>toString_()</code>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="fields"><a class="anchor" href="#fields"></a>Fields</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>A <em>simple field</em> has a value: a <em>scalar</em>, such as a text, a number or a date, or a constant of an enum. It is a method without parameter: <code>.name()</code>.</p>
+</li>
+<li>
+<p>A field with a content has a block: <code>.city(c -&gt; c.name())</code>.</p>
+</li>
+<li>
+<p><code>$_addAllFields()</code> selects the simple fields of a type, except the deprecated ones and the ones with a required argument. The fields with a content need their own selection, since types can contain each other without end.</p>
+</li>
+<li>
+<p>For an interface or a union, <code>$_onAttribute(..)</code> selects the fields of one of the types, as <code>... on Attribute</code> does in GraphQL.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="queries-and-mutations"><a class="anchor" href="#queries-and-mutations"></a>Queries and mutations</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>.query(q -&gt; ..)</code> and <code>.mutation(m -&gt; ..)</code> start the two kinds of operations. Each field selected there is one operation, sent alone, and one method of the client.</p>
+</div>
+<div class="paragraph">
+<p>To have the same one twice, with different fields, give an alias with a hint. It is the name of the method, here <code>superheroesWithPowers()</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">// The same query with less fields is another method
+.allSuperheroes(s -&gt; s
+        .name()
+        .abilities(a -&gt; a
+                .$_onSuperpower(t -&gt; t.name())
+                .$_hints(h -&gt; h.alias("powers")
+                        .className("Power")))
+        .$_hints(h -&gt; h.alias("superheroesWithPowers"))))</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="names-of-the-classes"><a class="anchor" href="#names-of-the-classes"></a>Names of the classes</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A class contains the selected fields. Two selections of a type with the same fields give one class.
+With different fields the classes are numbered, in the order of the queries: <code>City</code>, <code>City2</code>.</p>
+</div>
+<div class="paragraph">
+<p>A number can change when you add a query. Give a name to the classes that your code uses, with the hint <code>$_hints(h -&gt; h.className("SimpleCity"))</code>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="use-a-selection-several-times"><a class="anchor" href="#use-a-selection-several-times"></a>Use a selection several times</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A builder is also a value: put a selection in a variable, and use it in several queries. Here <code>city</code> is a part of <code>hero</code>, and both can be given to an operation, as <code>.city(city)</code> or <code>.superhero(hero)</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">// A selection can be used several times: here it gives one class
+CityCgBuilder city = new CityCgBuilder()
+        .$_addAllFields()
+        .$_hints(h -&gt; h.className("SimpleCity")
+                .interfaceName("City"));
+SuperheroCgBuilder hero = new SuperheroCgBuilder()
+        .$_addAllFields()
+        .city(city)
+        .abilities(a -&gt; a
+                .$_onAttribute(t -&gt; t.name()
+                        .rating())
+                .$_onSuperpower(t -&gt; t.name()));</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The hint <code>interfaceName</code> is explained in <a href="#shared-interfaces">Shared interfaces</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="arguments"><a class="anchor" href="#arguments"></a>Arguments</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The required arguments are always parameters of the method. Select the optional ones that you need in a second block, here <code>first</code>, the number of books:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">.books(b -&gt; b.nodes(n -&gt; n.title()), f -&gt; f.first())</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><code>$_addAllArgs()</code> selects all of them.</p>
+</div>
+<div class="paragraph">
+<p>The name of a parameter is the name of the argument. For an argument of a field below the operation, it starts with the name of this field, or with its alias: <code>booksFirst</code>. To choose it, here for the query <code>city</code> with the selection <code>city</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">.city(city, f -&gt; f.cityId(a -&gt; a.$_hints(h -&gt; h.parameterName("id"))))</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="input-objects"><a class="anchor" href="#input-objects"></a>Input objects</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>An <em>input object</em> is an object which is sent as an argument. All its fields are in the generated class. To have only some of them, select them. The required ones are always added, here the <code>id</code> of the book:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">.updateBook(b -&gt; b.errors(), f -&gt; f.input(i -&gt; i.title()))</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><code>$_addAllFields()</code> selects all the fields of an input object, for example before a hint on one of them.</p>
+</div>
+<div class="paragraph">
+<p>Some servers accept only one of the fields of an object, or give another meaning to <code>null</code> and to a field which is not sent. Select the object several times,
+with a name for each class and a common interface:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">.details(d -&gt; d.pages(o -&gt; o.$_hints(h -&gt; h.nullable()))
+        .$_hints(h -&gt; h.className("PagesChange")
+                .interfaceName("DetailsChange")))
+.details(d -&gt; d.language()
+        .$_hints(h -&gt; h.className("LanguageChange")
+                .interfaceName("DetailsChange")))</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The field <code>details</code> has the type <code>DetailsChange</code>: your code gives it a <code>PagesChange</code>, which sends <code>null</code> when it has no value, or a <code>LanguageChange</code>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="shared-interfaces"><a class="anchor" href="#shared-interfaces"></a>Shared interfaces</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>SimpleCity</code>, the class of the selection <code>city</code> in <a href="#use-a-selection-several-times">Use a selection several times</a>, and <code>CityWithResidents</code> are two classes, and your code may need to handle both as a city.
+With the same <code>interfaceName</code>, they implement an interface which has the getters of the fields they have in common. The first class has it already, here is the second one, then the generated interface:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">// The city contains superheroes which do not contain their city: the query ends
+.allCities(c -&gt; c
+        .$_addAllFields()
+        .superheroes(s -&gt; s
+                .name()
+                .$_hints(h -&gt; h.className("Resident")))
+        .$_hints(h -&gt; h.className("CityWithResidents")
+                .interfaceName("City")))</code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">package guide.model;
+
+public interface City {
+
+    /**
+     * The name of the city
+     */
+    String getName();
+
+    /**
+     * A short abbreviation or symbolic representation of the city
+     */
+    String getSymbol();
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>This test uses <code>client</code>, the generated client. It puts the two classes in one list:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">@Test
+void sharedInterface() {
+    List&lt;City&gt; cities = new ArrayList&lt;&gt;(client.allCities());
+    cities.add(client.city(1));
+    assertThat(cities).extracting(City::getSymbol)
+            .containsExactly("GTH", "GTH");
+}</code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The interface of input objects also has the setters.</p>
+</li>
+<li>
+<p>If the interface has the name of the type and the classes have no name, they are <code>City1</code>, <code>City2</code>.</p>
+</li>
+<li>
+<p>If the type of a common field has an interface too, the getter returns this interface: <code>Books getBooks()</code>, <code>List&lt;? extends TitledBook&gt; getNodes()</code>.</p>
+</li>
+<li>
+<p>A qualified name is an existing interface: <code>interfaceName("com.foo.Payload")</code>. It is not generated.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="descriptions"><a class="anchor" href="#descriptions"></a>Javadoc</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The Javadoc of the client comes from the descriptions of the schema. The schema describes what the server has, not what your query does with it: several operations
+with the same field have the same description. A hint gives another one:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-java" data-lang="java">.library(l -&gt; l.name()
+        .$_hints(h -&gt; h
+                .alias("getLibraryName") <i class="conum" data-value="1"></i><b>(1)</b>
+                .description("Finds only the name of the library.")
+                .className("NamedLibrary") <i class="conum" data-value="2"></i><b>(2)</b>
+                .classDescription("A library without its books.")))</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>The name and the Javadoc of the method. For a field below an operation, they are the ones of the field</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>The name and the Javadoc of the class</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The rules for the descriptions:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The fields, the arguments, the input objects and the shared interfaces have such a hint too, see <a href="#hints">All the hints</a>.</p>
+</li>
+<li>
+<p>When several selections give the same class, describe it in one of them. Two different descriptions are an error.</p>
+</li>
+<li>
+<p>A deprecation of the schema stays in the Javadoc.</p>
+</li>
+<li>
+<p>The enums and the custom scalars are not selected in a query: they always have the description of the schema.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="hints"><a class="anchor" href="#hints"></a>All the hints</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A hint is given with <code>$_hints(..)</code>, in the block of what it is about.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 22.2222%;">
+<col style="width: 22.2222%;">
+<col style="width: 55.5556%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">On</th>
+<th class="tableblock halign-left valign-top">Hint</th>
+<th class="tableblock halign-left valign-top">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="6"><p class="tableblock">a type</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>alias("powers")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Alias of the field in the query. For an operation, the name of the method</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>description("Their powers.")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#descriptions">Javadoc</a> of the field. For an operation, the one of the method</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>className("Resident")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Name of the generated class</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>classDescription("..")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Javadoc of the generated class</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>interfaceName("City")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Interface of the generated class. Can be called several times</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>interfaceName("City", "..")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Same, with the Javadoc of the generated interface</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">a simple field</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>alias("label")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Alias of the field in the query</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>description("..")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Javadoc of the field</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>scalar("DateTime")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Scalar to use instead of the one of the schema, when the schema is not precise enough. To correct it for all the queries, see <a href="case-study-gitlab.html#corrections">the case study</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">the arguments of a field</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>alias("name")</code>, <code>description(..)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Same as for the type, in the block of the arguments: for a selection which is used several times</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">an argument</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>description("..")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Description of the parameter, <code>@param</code> in the Javadoc of the method</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>parameterName("id")</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Name of the parameter of the method</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>nonNull()</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The parameter is required, even if the argument is optional</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">an input object</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>className(..)</code>, <code>classDescription(..)</code>, <code>interfaceName(..)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Same as for a type</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>nullable()</code>, on a field</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Sends <code>null</code> when the field has no value. By default the field is not sent. For an update, <code>null</code> often means "remove"</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>scalar(..)</code>, on a field</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Same as for a simple field</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>description(..)</code>, on a field</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Same as for a simple field</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="sect1">
+<h2 id="limits"><a class="anchor" href="#limits"></a>Limits</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><strong>An argument in a selection which is used several times</strong>: when this happens in one operation, the arguments have the same parameter name. It is the error <code>The parameters of the operation 'search' have the same name: [booksFirst]</code>. <code>parameterName(..)</code> does not help, since it is the same selection. Create the selection in a method, and give the name of the parameter to this method.</p>
+</li>
+<li>
+<p><strong>A type which contains itself</strong>: the class of a response can not contain itself, so each level is a selection of its own.</p>
+</li>
+<li>
+<p><strong>An argument which is a list of lists</strong>, such as <code><a id="Int"></a></code>, needs SmallRye GraphQL <code>2.14.1</code> or newer. An older version sends a wrong type, and the server refuses the query.</p>
+</li>
+<li>
+<p><strong>Subscriptions</strong>, the third kind of operation in GraphQL, are not supported.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+Version 1.0.0<br>
+Last updated 2026-12-31 08:24:10 +0100
+</div>
+</div>
+</div>
+  </div>
+</div>
+</body>
+</html>

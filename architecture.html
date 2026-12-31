@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.26">
+<title>Architecture</title>
+<link rel="stylesheet" href="css/site.css">
+<script src="js/setup.js"></script><script defer src="js/site.js"></script>
+<link rel="describedby" href="llms.txt">
+</head>
+<body class="article toc2 toc-left"><div id="banner-container" class="container" role="banner">
+  <div id="banner" class="contained" role="banner">
+    <a id="site-title" href="index.html">GraphQL Client Generator</a>
+    <button id="toggle-nav" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+<nav id="site-nav" aria-label="Site"><ul>
+<li><a href="user-guide.html">User guide</a></li>
+<li><a href="why-builders.html">Why builders</a></li>
+<li><details><summary>Reference</summary>
+<ul>
+<li><a href="queries.html">Write queries</a></li>
+<li><a href="outputs.html">Choose the client</a></li>
+</ul></details></li>
+<li><a href="case-study-gitlab.html">Case study</a></li>
+<li><details><summary class="current">Project</summary>
+<ul>
+<li><a href="architecture.html" class="current" aria-current="page">Architecture</a></li>
+<li><a href="adr/index.html">Decisions</a></li>
+<li><a href="build.html">Build and release</a></li>
+<li><a href="https://github.com/jmini/graphql-client-generator">GitHub</a></li>
+</ul></details></li>
+</ul></nav>
+    <div id="switch-theme">
+      <input type="checkbox" id="switch-theme-checkbox" />
+      <label for="switch-theme-checkbox">Dark Theme</label>
+    </div>
+  </div>
+</div>
+<div id="tocbar-container" class="container" role="navigation">
+  <div id="tocbar" class="contained" role="navigation">
+    <button id="toggle-toc"></button>
+  </div>
+</div>
+<div id="main-container" class="container">
+  <div id="main" class="contained">
+    <div id="doc" class="doc">
+<div id="header">
+<h1>Architecture</h1>
+<div class="details">
+<span id="revnumber">version 1.0.0,</span>
+<span id="revdate">2026-12-31</span>
+</div>
+<div id="toc" class="toc2">
+<div id="toctitle">Table of Contents</div>
+<span id="toc-page-title"><a href="#">Architecture</a></span><ul class="sectlevel1">
+<li><a href="#modules">Modules</a></li>
+<li><a href="#from-the-queries-to-the-client">From the queries to the client</a></li>
+<li><a href="#add-a-kind-of-client">Add a kind of client</a></li>
+<li><a href="#tests">Tests</a></li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>GraphQL Client Generator generates the Java <em>client</em> of a GraphQL server. A user of the project starts from the <em>schema</em> of the server, the description of its types and fields. They generate the <em>builders</em> from it, classes to write queries in Java, and then generate the client from their queries: see the <a href="user-guide.html">user guide</a>.</p>
+</div>
+<div class="paragraph">
+<p>This page is for the contributors: the modules, and how a query becomes a client.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="modules"><a class="anchor" href="#modules"></a>Modules</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>There is a module for each part which is not written by the user:</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="modules.svg" alt="modules" width="841" height="319">
+</div>
+</div>
+<div class="paragraph">
+<p>Blue: the modules of this project. Green: the generated code. Yellow: the queries of a project.</p>
+</div>
+<div class="paragraph">
+<p>A solid arrow is what one part gives to the next one, when the generators run. A dashed arrow is a dependency between classes, when the code is compiled.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Module</th>
+<th class="tableblock halign-left valign-top">Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>graphql-builder-api</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Base classes of the builders, and the description of the selected operations (<code>SelectedOperations</code>). Java, without dependency</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>graphql-schema-reader</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Gets the schema of a server, and reads it. Also the functions which both generators need (package <code>internal</code>, not for other projects)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>graphql-builder-generator</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Generates the builders: <code>BuilderGenerator</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>graphql-client-generator</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Generates the clients: <code>SmallRyeClientGenerator</code>, <code>SpringClientGenerator</code>, <code>DocumentGenerator</code>, <code>SmallRyeDynamicClientGenerator</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>examples/countries</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The project of the <a href="user-guide.html">user guide</a>, a separate build for Gradle, Maven and JBang</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>examples/countries-quarkus</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The same project as <a href="outputs.html#type-safe-client">a Quarkus application</a>, for Gradle and Maven</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>examples/countries-spring</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The same project with <a href="outputs.html#spring">the client for Spring</a>, for Gradle and Maven</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>fixture</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Tests of the generators with <code>library.graphql</code>, a schema with the special cases, and with the examples of the documentation</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>test-server</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A GraphQL server for the tests, it validates the queries it receives</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The generators are in Kotlin with <a href="https://github.com/jmini/genovify">Genovify</a>. They do not know each other: <code>graphql-builder-api</code> is what the builders and the generators of clients have in common.</p>
+</div>
+<div class="paragraph">
+<p>Only <code>graphql-builder-api</code>, <code>graphql-schema-reader</code>, <code>graphql-builder-generator</code> and <code>graphql-client-generator</code> are published.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="from-the-queries-to-the-client"><a class="anchor" href="#from-the-queries-to-the-client"></a>From the queries to the client</h2>
+<div class="sectionbody">
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>The builders record what is selected.</strong> They give <code>SelectedOperations</code>: Java records with the names of the fields, and the <em>hints</em>, which say how the Java code should look, such as the name of a class. The types of the fields are not in it.</p>
+</li>
+<li>
+<p><strong><code>Selections</code> resolves the names with the schema</strong>: fields, arguments, scalars. A name which does not exist, or an empty selection, is an error with the path of the field.</p>
+</li>
+<li>
+<p><strong><code>ClassNames</code> gives a name to each different selection of a type</strong>, the list of its fields in a query. <code>ClientModel</code> lists the classes, the operations, their parameters and the shared interfaces.</p>
+</li>
+<li>
+<p><strong>A generator writes the files</strong> with Genovify.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p><code>OperationDocuments</code> starts from the result of <code>Selections</code> and writes the text of the queries, for <code>DocumentGenerator</code>, <code>SmallRyeDynamicClientGenerator</code> and <code>SpringClientGenerator</code>. <code>OperationVariables</code> writes their variables as JSON, for <code>DocumentGenerator</code>.
+The type-safe client of SmallRye has no text: SmallRye writes the query from the classes when the client runs. That is why a class can not contain itself.</p>
+</div>
+<div class="paragraph">
+<p><code>SchemaDataGenerator</code> needs no query: it writes the Java code which creates the objects of a schema, for example as data of a test.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="add-a-kind-of-client"><a class="anchor" href="#add-a-kind-of-client"></a>Add a kind of client</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A generator is a class with a schema, and a function from <code>SelectedOperations</code> to <code>SourceFile</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>with the text of the queries, start from <code>OperationDocuments</code>: <code>DocumentGenerator</code> is a few lines;</p>
+</li>
+<li>
+<p>with a class for each selection, start from <code>ClientModel</code>, as <code>SmallRyeClientGenerator</code> and <code>SpringClientGenerator</code> do. <code>ModelGenerator</code> writes the classes, <code>ModelAnnotations</code> says how the client reads them.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="tests"><a class="anchor" href="#tests"></a>Tests</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>fixture</code> runs everything on a real server: the generated builders compile, the queries written with them compile, the generated clients compile,
+and the server of the tests refuses a query which is not valid.</p>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+Version 1.0.0<br>
+Last updated 2026-12-31 08:24:10 +0100
+</div>
+</div>
+</div>
+  </div>
+</div>
+</body>
+</html>
